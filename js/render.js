@@ -43,6 +43,7 @@ function drawSheep(s) {
   const k = activity(s);
   let view = viewOf(s), legs = 'stand', arms = 'down', bob = 0, dx = 0;
   if (s.state === 'sleep') { drawLying(s, s.variant, s.acc, false); return; }
+  if (k === 'play') { drawPlaying(s); return; }
   if (s.seated) { view = s.spot && s.spot.view || 'front'; legs = 'sit'; arms = s.item && view === 'front' ? 'fwd' : 'down'; }
   else if (s.moving) {
     const w = walkPose(s, view, s.state === 'panic' ? 13 : 8); legs = w.legs; arms = w.arms; bob = w.bob;
@@ -57,14 +58,67 @@ function drawSheep(s) {
     if (s.role === 'dj') { arms = (G.beat + s.id) % 4 < 2 ? 'fwd' : (G.music ? 'up' : 'fwd'); bob = G.music && (G.time * (G.L.bpm / 60)) % 1 < 0.3 ? -1 : 0; }
     else arms = s.state === 'serve' && s.timer > 0.3 ? 'fwd' : 'down';
   } else if (k === 'eat' || k === 'drink' || k === 'sink' || k === 'wild') arms = 'fwd';
+  else if (k === 'chat' && s.spot && s.spot.roast) arms = view === 'back' ? 'fwd' : 'fwd';
   else if (k === 'chat') arms = Math.floor(s.anim * 1.5 + s.id) % 3 === 0 ? (view === 'side' ? 'up' : 'fwd') : (s.item && view !== 'back' ? 'fwd' : 'down');
   else if (s.item && view !== 'back') arms = 'fwd';
   if (s.state === 'look' || s.state === 'sus') arms = 'down';
   if (s.drinks >= 3 && !s.seated) dx = Math.round(Math.sin(G.time * 2.2 + s.id) * 1.4);
   if (!s.seated) shadow(s.x + dx, s.y, 12);
   drawFigure('sheep', s.variant, s, view, legs, arms, s.acc, dx, bob);
-  if (s.item && arms === 'fwd') drawItem(s, view, s.item, bob);
+  if (s.item && arms === 'fwd' && !(s.spot && s.spot.roast && s.state === 'act')) drawItem(s, view, s.item, bob);
+  if (s.spot && s.spot.roast && s.state === 'act' && view !== 'back') drawStick(s, s.spot.roast, bob);
   if (s.drinks >= 3 && !s.seated) { const c = Math.floor(G.time * 3 + s.id) % 3; px(ctx, '#ff7fb0', Math.round(s.x + dx - 3 + c), Math.round(s.y - 18), 1, 1); }
+}
+// Marshmallow am Stock über dem Lagerfeuer
+function drawStick(s, o, bob) {
+  const fx = (o.x + 0.5) * T, fy = (o.y + 0.5) * T, hx = s.x, hy = s.y - 10 + bob;
+  const a = Math.atan2(fy - hy, fx - hx), ex = Math.round(hx + Math.cos(a) * 11), ey = Math.round(hy + Math.sin(a) * 11 - 3);
+  for (let k = 3; k <= 10; k++) px(ctx, '#7a5232', Math.round(hx + Math.cos(a) * k), Math.round(hy + Math.sin(a) * k - 3 * k / 11), 1, 1);
+  px(ctx, '#f4efe4', ex - 1, ey - 1, 2, 2); px(ctx, '#c98a3a', ex, ey, 1, 1);
+}
+function hand(s, view, dy = 0) {
+  const h = HOLD[view] || [14, 18]; let hx = h[0]; if (view === 'side' && s.face < 0) hx = FW - 1 - hx;
+  return { x: s.x - FW / 2 + hx, y: s.y - FH + 1 + h[1] + dy };
+}
+function drawPlaying(s) {
+  const sp = s.spot, o = sp.obj, P = PLAY[o.type], t = G.time;
+  s.dir = sp.dir; setFace(s);
+  let view = viewOf(s), legs = 'stand', arms = 'down', dx = 0, dy = 0;
+  switch (P.pose) {
+    case 'lie': drawLying(s, s.variant, s.acc, false); return;
+    case 'throw': {
+      const ph = s.playT % 2.2;
+      arms = ph < 0.6 ? (view === 'side' ? 'back' : 'down') : ph < 0.9 ? 'up' : 'down';
+      if (ph >= 0.6 && ph < 1.2 && sp.target) {
+        const f = (ph - 0.6) / 0.6, h = hand(s, view, -8), x = h.x + (sp.target.x - h.x) * f, y = h.y + (sp.target.y - h.y) * f - Math.sin(f * Math.PI) * 10;
+        G.fly = G.fly || []; G.fly.push({ x, y, c: o.type === 'dart' ? '#ffd84f' : '#9aa3ab', w: o.type === 'dart' ? 2 : 3 });
+      }
+      break;
+    }
+    case 'kick': arms = 'fwd'; dx = o.inUse > 1 ? Math.round(Math.sin(t * 11 + s.id)) : 0; break;
+    case 'arcade': arms = 'fwd'; view = 'back'; dx = Math.floor(t * 5 + s.id) % 4 === 0 ? 1 : 0; break;
+    case 'piano': view = 'back'; legs = 'sit'; arms = (G.beat + s.id) % 2 ? 'fwd' : 'down'; break;
+    case 'swing': view = 'front'; legs = 'sit'; arms = 'up'; dx = swingOff(o, t); dy = -1; break;
+    case 'bat': arms = Math.floor(t * 1.6 + (sp.dir === 0 ? 0 : 0.5)) % 2 ? 'up' : 'fwd'; break;
+    case 'fish': arms = 'fwd'; break;
+  }
+  if (P.pose !== 'swing' && P.pose !== 'piano') shadow(s.x + dx, s.y, 12);
+  drawFigure('sheep', s.variant, s, view, legs, arms, s.acc, dx, dy);
+  if (P.pose === 'fish') {
+    const h = view === 'back' ? { x: s.x + 4, y: s.y - 12 } : hand(s, view), cx = Math.cos(sp.dir), cy = Math.sin(sp.dir);
+    const tip = { x: h.x + cx * 9, y: h.y + cy * 9 - 9 }, fl = { x: s.x + cx * 20, y: s.y - 2 + cy * 20 + Math.round(Math.sin(t * 3 + s.id)) };
+    for (let k = 0; k <= 6; k++) px(ctx, '#5e3920', Math.round(h.x + (tip.x - h.x) * k / 6), Math.round(h.y + (tip.y - h.y) * k / 6), 1, 1);
+    for (let k = 1; k <= 8; k++) px(ctx, 'rgba(255,255,255,0.6)', Math.round(tip.x + (fl.x - tip.x) * k / 8), Math.round(tip.y + (fl.y - tip.y) * k / 8 + Math.sin(k / 8 * Math.PI) * 3), 1, 1);
+    px(ctx, '#ff3346', Math.round(fl.x), Math.round(fl.y), 2, 1); px(ctx, '#ffffff', Math.round(fl.x), Math.round(fl.y) + 1, 2, 1);
+  }
+  if (P.pose === 'bat') {
+    const h = hand(s, view, -8); px(ctx, '#e2ddd6', Math.round(h.x), Math.round(h.y) - 3, 1, 4); oval(ctx, '#d63a3a', Math.round(h.x) + 0.5, Math.round(h.y) - 5, 2, 2.5);
+    const mate = G.spots.find(q => q.obj === o && q !== sp && q.taken && q.taken.state === 'act');
+    if (mate && sp.dir === 0) {
+      const a = { x: s.x + 6, y: s.y - 20 }, b = { x: mate.x * T + 2, y: mate.y * T - 8 }, f = Math.abs(((t * 0.8) % 2) - 1);
+      G.fly = G.fly || []; G.fly.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - Math.sin(f * Math.PI) * 16, c: '#ffffff', w: 2 });
+    }
+  }
 }
 // Liegende Figur (Leiche oder Schlafende)
 function drawLying(b, variant, acc, dead) {
@@ -81,6 +135,7 @@ function drawLying(b, variant, acc, dead) {
 function drawBody(b) { drawLying(b, b.variant, b.acc, true); }
 function drawPlayer() {
   const p = G.p, view = viewOf(p);
+  if (p.hideIn) return;
   ctx.strokeStyle = p.known ? 'rgba(255,77,94,0.85)' : 'rgba(255,79,139,0.5)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(Math.round(p.x) + 0.5, Math.round(p.y) - 0.5, 9, 3.5, 0, 0, 7); ctx.stroke();
   shadow(p.x, p.y, 12);
@@ -158,7 +213,10 @@ function draw() {
   if (showCones && mode !== 'title') {
     for (const s of G.sheep) if (s.alive && !s.hidden && !['panic', 'sleep', 'stall'].includes(s.state) && onScreen(s, 90))
       drawCone(s, rangeFor(s.x, s.y, VIEW), HALF, s.state === 'sus' || s.state === 'look' ? 'rgba(255,200,60,0.17)' : 'rgba(255,245,200,0.08)');
-    if (G.dog) drawCone(G.dog, rangeFor(G.dog.x, G.dog.y, 104), 1.2, G.dog.state === 'chase' ? 'rgba(255,40,60,0.22)' : 'rgba(255,60,60,0.12)');
+    for (const d of G.dogs) drawCone(d, rangeFor(d.x, d.y, 104), 1.2, d.state === 'chase' || d.state === 'dig' ? 'rgba(255,40,60,0.22)' : 'rgba(255,60,60,0.12)');
+    for (const d of G.dogs) if (d.state !== 'leave' && d.state !== 'chase') {   // Riechweite
+      ctx.strokeStyle = 'rgba(255,90,90,0.35)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.ellipse(d.x, d.y - 4, SMELL, SMELL * 0.8, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
   }
   // Tiefensortierung
   const list = [];
@@ -168,9 +226,12 @@ function draw() {
   }
   for (const b of G.bodies) if (!b.carried && onScreen(b, 20)) list.push({ y: b.y - 4, f: () => drawBody(b) });
   for (const s of G.sheep) if (s.alive && !s.hidden && onScreen(s, 24)) list.push({ y: s.y + (s.seated ? 0.5 : 0), f: () => drawSheep(s) });
-  if (G.dog) list.push({ y: G.dog.y, f: () => drawDog(G.dog) });
+  for (const d of G.dogs) list.push({ y: d.y, f: () => drawDog(d) });
   if (mode !== 'title') list.push({ y: G.p.y, f: drawPlayer });
+  G.fly = [];
   list.sort((a, b) => a.y - b.y).forEach(e => e.f());
+  for (const f of G.fly) { px(ctx, '#1d1518', Math.round(f.x) - 1, Math.round(f.y) - 1, f.w + 2, 3); px(ctx, f.c, Math.round(f.x), Math.round(f.y), f.w, 1); }
+  if (G.p.hideIn && mode === 'play') drawHiddenEyes(G.p.hideIn, t);
   drawGarlands(ctx, t, G.music ? G.beat : 0);
   if (G.disco) drawDiscoBall(ctx, G.disco, G.music ? t : 0);
   for (const q of G.parts) { ctx.globalAlpha = clamp(q.life / q.max * 1.5, 0, 1); px(ctx, q.col, Math.round(q.x), Math.round(q.y), 1, 1); }
@@ -193,7 +254,7 @@ function draw() {
   }
   // Blasen & Hinweise
   for (const s of G.sheep) if (s.alive && !s.hidden && s.bubble && onScreen(s, 10)) bubble(s, s.bubble, s.seated ? 3 : 0);
-  if (G.dog && G.dog.bubble) bubble(G.dog, G.dog.bubble);
+  for (const d of G.dogs) if (d.bubble) bubble(d, d.bubble);
   if (mode === 'play' && !G.over) {
     const a = findAction();
     if (a && (a.at || a.atBody)) {
@@ -206,8 +267,15 @@ function draw() {
   ctx.restore();
   if (mode !== 'title') {
     for (const s of G.sheep) if (s.alive && s.state === 'panic' && !onScreen(s, -4)) edgeArrow(s, '#ff4d5e');
-    if (G.dog && !onScreen(G.dog, -4)) edgeArrow(G.dog, G.dog.state === 'chase' ? '#ff4d5e' : '#6fa0ff');
+    for (const d of G.dogs) if (!onScreen(d, -4)) edgeArrow(d, d.state === 'chase' || d.state === 'dig' ? '#ff4d5e' : '#6fa0ff');
   }
+}
+// Augen, die aus dem Versteck lugen (Büsche und Heu; Schrank und Kiste zeichnen sie selbst)
+function drawHiddenEyes(o, t) {
+  if (o.type !== 'bush' && o.type !== 'hay') return;
+  if (Math.floor(t * 0.7) % 3 === 0) return;
+  const X = o.x * T + 5, Y = o.y * T + (o.type === 'bush' ? 6 : 3);
+  px(ctx, '#111', X, Y, 6, 2); px(ctx, '#ff3346', X + 1, Y, 1, 1); px(ctx, '#ff3346', X + 4, Y, 1, 1);
 }
 function edgeArrow(e, col) {
   const cx = VW / 2, cy = VH / 2, dx = e.x - cam.x - cx, dy = e.y - 12 - cam.y - cy;
@@ -224,8 +292,8 @@ function drawMini() {
   const dot = (e, c, s = 2) => { mctx.fillStyle = c; mctx.fillRect(Math.floor(e.x / T * 2) - (s > 2 ? 1 : 0), Math.floor((e.y - 4) / T * 2) - (s > 2 ? 1 : 0), s, s); };
   for (const b of G.bodies) if (!b.carried) dot(b, '#7a0f18');
   for (const s of G.sheep) if (s.alive && !s.hidden) dot(s, s.state === 'panic' ? '#ff4d5e' : s.role ? '#ffd84f' : '#ffffff');
-  if (G.dog) dot(G.dog, '#6fa0ff', 3);
-  dot(G.p, '#ff4f8b', 3);
+  for (const d of G.dogs) dot(d, '#6fa0ff', 3);
+  dot(G.p, G.p.hideIn ? '#a46bff' : '#ff4f8b', 3);
   mctx.strokeStyle = 'rgba(255,255,255,0.7)'; mctx.lineWidth = 1;
   mctx.strokeRect(Math.round(cam.x / T * 2) + 0.5, Math.round(cam.y / T * 2) + 0.5, Math.round(VW / T * 2) - 1, Math.round(VH / T * 2) - 1);
 }
@@ -240,11 +308,13 @@ const DOING = {
   stall: 'sitzt auf dem Klo', queue: 'steht in der Klo-Schlange', wait: 'wartet auf Bedienung', sleep: 'schläft seinen Rausch aus',
   look: 'schaut sich um', sus: 'beobachtet dich', panic: 'flieht!', pick: 'überlegt, was als Nächstes kommt',
 };
-const GOAL = { toilet: 'auf dem Weg zum Klo', drink: 'will was trinken', eat: 'hat Hunger', chat: 'sucht Gesellschaft', dance: 'will tanzen', sit: 'sucht einen Sitzplatz', air: 'geht nach draußen', wander: 'schlendert herum', post: 'geht zurück an die Arbeit', sink: 'will sich die Hände waschen' };
+const GOAL = { play: 'will sich vergnügen', toilet: 'auf dem Weg zum Klo', drink: 'will was trinken', eat: 'hat Hunger', chat: 'sucht Gesellschaft', dance: 'will tanzen', sit: 'sucht einen Sitzplatz', air: 'geht nach draußen', wander: 'schlendert herum', post: 'geht zurück an die Arbeit', sink: 'will sich die Hände waschen' };
 function describe(s) {
   if (s.state === 'goto') return GOAL[s.goal] || 'ist unterwegs';
   if (s.state === 'work') return s.role === 'dj' ? (G.music ? 'legt auf' : 'steht am Pult') : 'arbeitet';
   if (s.state === 'serve') return 'bedient ' + (s.client ? s.client.name : '');
+  if (s.state === 'act' && s.spot && s.spot.kind === 'play') return PLAY[s.spot.obj.type].doing;
+  if (s.state === 'act' && s.spot && s.spot.roast) return 'röstet Marshmallows';
   return DOING[activity(s)] || 'feiert';
 }
 function inspect() {
@@ -262,14 +332,18 @@ function hud() {
   $('h-level').textContent = G.L.name;
   $('h-sheep').textContent = `${alive} / ${G.total}`;
   $('h-esc').textContent = `${G.escaped} / ${G.L.maxEscape}`;
-  const st = $('h-status'); st.textContent = p.known ? 'Erkannt' : 'Unerkannt'; st.className = 'pill ' + (p.known ? 'bad' : 'ok');
-  const dg = $('h-dog');
-  if (G.dog) { dg.textContent = G.dog.state === 'chase' ? 'Jagt dich!' : G.dog.state === 'leave' ? 'Zieht ab' : 'Schnüffelt'; dg.className = 'pill ' + (G.dog.state === 'chase' ? 'bad' : 'warn'); }
-  else if (G.dogTimer > 0) { dg.textContent = 'Kommt gleich'; dg.className = 'pill warn'; }
+  const st = $('h-status');
+  st.textContent = (p.known ? 'Erkannt' : 'Unerkannt') + (p.hideIn ? ' · versteckt' : ''); st.className = 'pill ' + (p.known && !p.hideIn ? 'bad' : p.known ? 'warn' : 'ok');
+  const dg = $('h-dog'), ds = G.dogs.map(d => d.state);
+  const n = G.dogs.length > 1 ? `${G.dogs.length} Hunde: ` : '';
+  if (ds.includes('chase') || ds.includes('dig')) { dg.textContent = n + 'Jagt dich!'; dg.className = 'pill bad'; }
+  else if (ds.some(x => x !== 'leave')) { dg.textContent = n + (ds.includes('sniffSpot') ? 'Schnüffelt an Verstecken' : 'Sucht den Täter'); dg.className = 'pill warn'; }
+  else if (ds.length) { dg.textContent = 'Zieht ab'; dg.className = 'pill warn'; }
+  else if (G.dogQ.length) { dg.textContent = 'Kommt gleich'; dg.className = 'pill warn'; }
   else { dg.textContent = 'Nicht da'; dg.className = 'pill ok'; }
   const tm = Math.floor(G.time); $('h-time').textContent = `${Math.floor(tm / 60)}:${String(tm % 60).padStart(2, '0')}`;
   const a = mode === 'play' && !G.over ? findAction() : null;
-  $('hint').innerHTML = a ? `<kbd>E</kbd> ${esc(a.label)}` : G.p.carry ? '<span class="dim">Leiche tragen: E zum Ablegen. Heu, Büsche, Tonnen und Klokabinen sind gute Verstecke.</span>' : '<span class="dim">Leertaste: beißen · E: Aktion · V: Sichtkegel · N: Karte · P: Pause</span>';
+  $('hint').innerHTML = a ? `<kbd>E</kbd> ${esc(a.label)}` : G.p.hideIn ? '' : G.p.carry ? '<span class="dim">Leiche tragen: E zum Ablegen. Heu, Büsche, Tonnen und Klokabinen sind gute Verstecke.</span>' : '<span class="dim">Leertaste: beißen · E: Aktion · V: Sichtkegel · N: Karte · P: Pause</span>';
   $('who').innerHTML = inspect();
   $('log').innerHTML = G.log.map((l, i) => `<li style="opacity:${1 - i * 0.22}">${esc(l.msg)}</li>`).join('');
 }

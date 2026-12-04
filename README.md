@@ -23,7 +23,9 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 ## Regeln
 
 - Schafe haben Sichtkegel. Wer eine Leiche, einen Biss oder dich mit einer Leiche sieht, rennt zum Tor.
-- Erreicht ein Schaf das Tor, kommt der Hütehund: Er räumt gefundene Leichen weg und jagt dich, wenn du **erkannt** bist.
+- Wird eine Leiche gefunden (oder flieht ein Schaf), kommt ein Spürhund (höchstens zwei gleichzeitig). Er schnüffelt an der Leiche, nimmt die Witterung auf und sucht dich: Er läuft die Spur ab und beschnüffelt Verstecke in der Nähe. Auf etwa zweieinhalb Kacheln riecht er dich, wenn du nicht versteckt bist.
+- Verstecke für den Wolf: Schränke, Kisten, Klokabinen, Heuballen und Büsche (`E`). Versteckt bist du unsichtbar. Beschnüffelt der Hund dein Versteck, findet er dich vielleicht. Wer sich vor seinen Augen versteckt, wird sofort herausgezogen.
+- Versteckte Leichen kann der Spürhund ebenfalls aufstöbern.
 - In der Kostümkiste wechselst du die Wolle und bist wieder unerkannt.
 - Fallen (Bowle, Lautsprecher, Heuboden, Grill, Bienen) gelten als Unfälle: niemand verdächtigt dich.
 - Gesehen werden beim Fallenstellen macht dich trotzdem verdächtig.
@@ -36,6 +38,7 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 - Cliquen treffen sich zum Quatschen, Paare tanzen zusammen, Gedankenblasen zeigen, was sie vorhaben.
 - Personal: Der DJ macht die Musik (Pause = Stille), der Barkeeper und der Grillmeister bedienen.
 - Wer zu viel trinkt, torkelt und schläft irgendwann ein.
+- Zeitvertreib: Darts, Tischkicker, Spielautomat, Klavier, Schaukel, Angeln am Steg, Hufeisenwerfen, Federball, Picknickdecken und Marshmallows am Lagerfeuer. Schaukelseil und Steg lassen sich ansägen.
 - Eine Leiche in der Klokabine bleibt versteckt, bis das nächste Schaf die Tür öffnet.
 - Steht der Wolf nah an einem Schaf, zeigt die Leiste unter dem Spielfeld, wer es ist und was es vorhat.
 
@@ -45,6 +48,7 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 - `js/levels.js`: generierte Level-Daten. Karten dürfen beliebig groß sein, die Kamera folgt dem Wolf.
 - `js/sprites.js`: prozedurale Pixelart-Figuren mit Schattierung, drei Ansichten, Posen und Accessoires
 - `js/art.js`: Kacheln, Wände, Möbel und Deko
+- `js/art2.js`: Spielsachen der Schafe und Verstecke des Wolfs
 - `js/audio.js`: Musik und Soundeffekte per WebAudio
-- `js/game.js`: Spiellogik, Schaf-KI, Personal, Fallen, Hütehund
+- `js/game.js`: Spiellogik, Schaf-KI, Personal, Fallen, Spürhunde
 - `js/render.js`: Zeichnen, Licht, HUD, Bildschirme, Eingabe

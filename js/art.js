@@ -206,6 +206,7 @@ function tree(c, X, Y, tx, ty) {
 // ---------- Objekte ----------
 const FLOOR_OBJ = new Set(['rug', 'disco', 'ptable_bench']);
 function objSortY(o) {
+  if (o.type === 'swing') return (o.y + 1) * T - 6;
   if (o.type === 'sofa' || o.type === 'bench') return o.face === 'up' ? (o.y + 1) * T - 1 : o.y * T + 4;
   return (o.y + o.h) * T - 1;
 }
@@ -223,6 +224,7 @@ function drawFloorObj(c, o, t) {
     for (let k = 0; k < zw * T; k += 4) { px(c, 'rgba(0,0,0,0.22)', zx * T + k, zy * T, 2, 1); px(c, 'rgba(0,0,0,0.22)', zx * T + k, (zy + zh) * T - 1, 2, 1); }
     for (let k = 0; k < zh * T; k += 4) { px(c, 'rgba(0,0,0,0.22)', zx * T, zy * T + k, 1, 2); px(c, 'rgba(0,0,0,0.22)', (zx + zw) * T - 1, zy * T + k, 1, 2); }
   }
+  drawFloorX(c, o, t);
 }
 
 function drawObj(c, o, t, beatOn) {
@@ -501,6 +503,7 @@ function drawObj(c, o, t, beatOn) {
       px(c, '#b0b0b0', X + (up ? 4 : 9), Y + (up ? -6 : 3), 2, 7); px(c, '#d63a3a', X + (up ? 3 : 9), Y + (up ? -8 : 9), 3, 3);
       break;
     }
+    default: drawObjX(c, o, t, beatOn);
   }
 }
 

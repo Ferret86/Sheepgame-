@@ -18,7 +18,7 @@ def put(g, pts, ch):
     for x, y in pts: g[y][x] = ch
 
 WALKABLE = set('.bchd,p=D')
-WALL_MOUNT = {'switch', 'shelf', 'mirror', 'fireplace', 'poster', 'books', 'window'}
+WALL_MOUNT = {'switch', 'shelf', 'mirror', 'fireplace', 'poster', 'books', 'window', 'dart'}
 
 def check(name, g, objs, extra):
     errs = []
@@ -30,6 +30,7 @@ def check(name, g, objs, extra):
                 if o['type'] in WALL_MOUNT: ok = c in '#W'
                 if o['type'] == 'hive': ok = c == 'T'
                 if o['type'] == 'disco': ok = True
+                if o['type'] == 'jetty': ok = c in '~,'
                 if not ok: errs.append(f"{o['type']} at {o['x']+dx},{o['y']+dy} on '{c}'")
     for x, y in extra.get('chat', []):
         if g[y][x] not in WALKABLE: errs.append(f"chat {x},{y} on '{g[y][x]}'")
@@ -90,6 +91,13 @@ L1_objs = [
     dict(type='bush', x=46, y=15), dict(type='bush', x=31, y=28), dict(type='bush', x=26, y=30), dict(type='bush', x=45, y=31),
     dict(type='bush', x=15, y=28), dict(type='bush', x=33, y=6), dict(type='chest', x=46, y=8),
     dict(type='bench', x=7, y=26, w=2, face='down'),
+    # Zeitvertreib
+    dict(type='dart', x=30, y=0), dict(type='kicker', x=18, y=4, w=2), dict(type='arcade', x=22, y=1),
+    dict(type='piano', x=28, y=13, w=2), dict(type='swing', x=24, y=18), dict(type='shoe', x=45, y=22),
+    dict(type='jetty', x=7, y=29, w=2),
+    # Verstecke für den Wolf
+    dict(type='wardrobe', x=1, y=6), dict(type='wardrobe', x=13, y=20), dict(type='wardrobe', x=22, y=14),
+    dict(type='crate', x=23, y=20), dict(type='crate', x=34, y=20), dict(type='crate', x=45, y=24), dict(type='crate', x=18, y=22),
 ]
 L1 = dict(
     name='Scheunenparty', sub='Samstagnacht in der alten Scheune', night=True,
@@ -97,10 +105,12 @@ L1 = dict(
     tips=['Ohne DJ keine Musik: Wenn er pausiert oder verschwindet, verlassen alle die Tanzfläche.',
           'Wer in einer Klokabine erledigt wird, bleibt dort sitzen, bis der Nächste die Tür öffnet.',
           'Betrunkene Schafe schlafen irgendwann ein. Schlafende sehen nichts.',
-          'Draußen ist es dunkel: Abseits der Laternen sehen Schafe nur ein paar Schritte weit.'],
+          'Draußen ist es dunkel: Abseits der Laternen sehen Schafe nur ein paar Schritte weit.',
+          'Wird eine Leiche gefunden, kommt ein Spürhund. Versteck dich in Schränken, Kisten, Heu oder Büschen, aber nie vor seinen Augen.',
+          'Angesägte Schaukelseile und Stege sehen aus wie Unfälle.'],
     music=True, bpm=124, sheep=22, maxEscape=3, start=[20, 11], gate=[40, 33],
     garlands=[[38, 4, 43, 4], [38, 9, 43, 9], [2, 1, 19, 1]],
-    chat=[[2, 2], [4, 11], [8, 10], [13, 10], [19, 4], [19, 9], [16, 11], [25, 7], [29, 4],
+    chat=[[2, 2], [4, 11], [8, 10], [13, 10], [19, 9], [16, 11], [25, 7], [29, 4],
           [23, 12], [24, 11], [27, 10], [28, 10], [27, 18], [28, 19], [29, 18], [26, 17],
           [10, 16], [11, 17], [34, 4], [35, 4], [44, 13], [45, 13], [38, 19], [39, 19],
           [30, 25], [31, 25], [20, 27], [9, 31], [3, 26], [44, 29], [33, 9], [34, 9]],
@@ -130,16 +140,24 @@ L2_objs = [
     dict(type='ptable', x=26, y=17, w=2), dict(type='ptable', x=29, y=24, w=2), dict(type='ptable', x=10, y=21, w=2),
     dict(type='bench', x=17, y=4, w=2, face='down'), dict(type='bench', x=27, y=4, w=2, face='down'),
     dict(type='plant', x=7, y=22),
+    # Zeitvertreib
+    dict(type='jetty', x=23, y=12, h=2), dict(type='swing', x=28, y=22), dict(type='net', x=36, y=17),
+    dict(type='shoe', x=42, y=21), dict(type='blanket', x=8, y=9, w=2), dict(type='blanket', x=35, y=14, w=2),
+    dict(type='blanket', x=15, y=12, w=2),
+    # Verstecke für den Wolf
+    dict(type='crate', x=12, y=19), dict(type='crate', x=38, y=3), dict(type='crate', x=2, y=14), dict(type='crate', x=31, y=21),
 ]
 L2 = dict(
     name='Grillfest am Teich', sub='Sonntagnachmittag auf der großen Weide', night=False,
     desc='Maiskolben vom Grill, Limo vom Stand und eine Bühne direkt am Teich. Hier wird nicht nur gefeiert, hier wird geplaudert, gepicknickt und am Toilettenwagen angestanden.',
     tips=['Der Gasgrill ist ein Pulverfass, und der Grillmeister steht direkt dahinter.',
           'Vergiftete Limo wird vom Standbetreiber ganz freundlich ausgeschenkt.',
-          'Unter den Bienenstöcken wird gern geplaudert. Die Bienen mögen das nicht.'],
+          'Unter den Bienenstöcken wird gern geplaudert. Die Bienen mögen das nicht.',
+          'Am Steg wird geangelt, unter der Eiche geschaukelt. Beides lässt sich ansägen.',
+          'Spürhunde riechen dich auf ein paar Schritte. Kisten, Büsche und der Toilettenwagen sind deine Verstecke.'],
     music=True, bpm=112, sheep=22, maxEscape=4, start=[22, 26], gate=[22, 29],
     garlands=[[4, 1, 12, 1]],
-    chat=[[12, 11], [13, 11], [14, 11], [33, 12], [34, 12], [35, 12], [15, 7], [31, 8], [23, 14], [19, 13],
+    chat=[[12, 11], [13, 11], [14, 11], [33, 12], [34, 12], [35, 12], [15, 7], [31, 8], [19, 13],
           [27, 13], [10, 18], [10, 19], [37, 25], [38, 26], [40, 20], [5, 27], [6, 27], [37, 9], [38, 9],
           [9, 7], [10, 7], [20, 21], [21, 22]],
     queue=[[3, 22], [4, 22], [6, 22], [7, 21]],

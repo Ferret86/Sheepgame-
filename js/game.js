@@ -34,6 +34,29 @@ const OBJ = {
   bin: { solid: 1, hide: 2, hideLabel: 'Leiche in die Tonne stopfen' },
   lever: { solid: 1, trap: 'loft', label: 'Heuboden-Luke öffnen', time: 0.6 },
   hive: { trap: 'bees', label: 'Bienenstock anstupsen', time: 0.7, radius: 36 },
+  // Zeitvertreib
+  dart: { wall: 1 }, kicker: { solid: 1 }, arcade: { solid: 1 }, piano: { solid: 1 }, shoe: { solid: 1 }, net: { solid: 1 },
+  blanket: { walk: 1 },
+  swing: { walk: 1, trap: 'saw', label: 'Schaukelseil ansägen', time: 1.2 },
+  jetty: { walk: 1, trap: 'saw', label: 'Steg ansägen', time: 1.2 },
+  // Verstecke für den Wolf
+  wardrobe: { solid: 1, pHide: 'Im Schrank verstecken', find: 0.55 },
+  crate: { solid: 1, pHide: 'In die Kiste steigen', find: 0.55 },
+};
+OBJ.bush.pHide = 'Im Busch verstecken'; OBJ.bush.find = 0.4;
+OBJ.hay.pHide = 'Im Heu vergraben'; OBJ.hay.find = 0.4;
+OBJ.stall.pHide = OBJ.loo.pHide = 'In der Kabine einschließen'; OBJ.stall.find = OBJ.loo.find = 0.6;
+// Was die Schafe an den Spielsachen machen
+const PLAY = {
+  dart:    { pose: 'throw', icon: 'smile', doing: 'spielt Darts',             aff: ['party', 'drink'] },
+  kicker:  { pose: 'kick',  icon: '!',     doing: 'spielt Tischkicker',       aff: ['party', 'talk'], team: 1 },
+  arcade:  { pose: 'arcade', icon: 'smile', doing: 'zockt am Automaten',      aff: ['shy', 'party'] },
+  piano:   { pose: 'piano', icon: 'note',  doing: 'klimpert auf dem Klavier', aff: ['shy', 'talk'], sit: 1 },
+  swing:   { pose: 'swing', icon: 'smile', doing: 'schaukelt',                aff: ['fresh', 'party'], sit: 1, rest: 1 },
+  jetty:   { pose: 'fish',  icon: 'dots',  doing: 'angelt',                   aff: ['fresh', 'shy'] },
+  shoe:    { pose: 'throw', icon: '!',     doing: 'wirft Hufeisen',           aff: ['fresh', 'drink'] },
+  net:     { pose: 'bat',   icon: 'smile', doing: 'spielt Federball',         aff: ['fresh', 'party'], team: 1 },
+  blanket: { pose: 'lie',   icon: 'sun',   doing: 'sonnt sich',               aff: ['shy', 'food', 'fresh'], rest: 1 },
 };
 function objDefaults(o) {
   const d = { ...(OBJ[o.type] || {}) };
@@ -42,12 +65,12 @@ function objDefaults(o) {
 }
 
 const TRAITS = {
-  party: { label: 'Partylöwe',     w: { dance: 1.9, drink: 1.2, chat: 0.9, eat: 0.9, sit: 0.5, air: 0.5 } },
-  talk:  { label: 'Plaudertasche', w: { dance: 0.9, drink: 1.0, chat: 2.0, eat: 1.0, sit: 1.0, air: 0.7 } },
-  food:  { label: 'Vielfraß',      w: { dance: 0.8, drink: 0.9, chat: 1.0, eat: 2.2, sit: 1.0, air: 0.6 } },
-  drink: { label: 'Schluckspecht', w: { dance: 1.1, drink: 2.2, chat: 1.0, eat: 0.7, sit: 0.8, air: 0.5 } },
-  shy:   { label: 'Mauerblümchen', w: { dance: 0.4, drink: 0.8, chat: 0.6, eat: 1.0, sit: 1.8, air: 1.7 } },
-  fresh: { label: 'Frischluftfan', w: { dance: 0.8, drink: 0.8, chat: 1.0, eat: 1.0, sit: 0.8, air: 2.5 } },
+  party: { label: 'Partylöwe',     w: { dance: 1.9, drink: 1.2, chat: 0.9, eat: 0.9, sit: 0.5, air: 0.5, play: 1.2 } },
+  talk:  { label: 'Plaudertasche', w: { dance: 0.9, drink: 1.0, chat: 2.0, eat: 1.0, sit: 1.0, air: 0.7, play: 0.9 } },
+  food:  { label: 'Vielfraß',      w: { dance: 0.8, drink: 0.9, chat: 1.0, eat: 2.2, sit: 1.0, air: 0.6, play: 0.7 } },
+  drink: { label: 'Schluckspecht', w: { dance: 1.1, drink: 2.2, chat: 1.0, eat: 0.7, sit: 0.8, air: 0.5, play: 0.9 } },
+  shy:   { label: 'Mauerblümchen', w: { dance: 0.4, drink: 0.8, chat: 0.6, eat: 1.0, sit: 1.8, air: 1.7, play: 1.3 } },
+  fresh: { label: 'Frischluftfan', w: { dance: 0.8, drink: 0.8, chat: 1.0, eat: 1.0, sit: 0.8, air: 2.5, play: 1.5 } },
 };
 const ROLE_LABEL = { dj: 'DJ', bartender: 'Barkeeper', cook: 'Grillmeister' };
 
@@ -118,7 +141,7 @@ function loadLevel(i) {
   const map = L.map.map(r => (r + ','.repeat(cols)).slice(0, cols));
   G = {
     L, i, map, cols, rows, W: cols * T, H: rows * T, time: 0, beat: 0, beatNew: false, sheep: [], bodies: [], parts: [], fuses: [], piles: [],
-    dog: null, dogTimer: -1, dark: 0, switchCd: 0, escaped: 0, kills: 0, accidents: 0, hidden: 0, cleaned: 0,
+    dogs: [], dogQ: [], dark: 0, switchCd: 0, escaped: 0, kills: 0, accidents: 0, hidden: 0, cleaned: 0,
     over: false, overT: 0, result: null, shake: 0, log: [], hudT: 0, music: !!L.music, total: 0,
   };
   for (const c of [bg, decal, nightC, darkC, dynC, glowC]) { c.width = G.W; c.height = G.H; }
@@ -130,6 +153,7 @@ function loadLevel(i) {
   }));
   G.objs = L.objects.map((o, k) => ({ ...objDefaults(o), ...o, id: k, w: o.w || 1, h: o.h || 1, used: false, stored: 0, poisoned: false, occ: null, corpse: null, corpseT: 0, broken: false }));
   for (const o of G.objs) if (o.solid && !o.wall) for (let dy = 0; dy < o.h; dy++) for (let dx = 0; dx < o.w; dx++) G.solid[o.y + dy][o.x + dx] = true;
+  for (const o of G.objs) { if (o.walk) for (let dy = 0; dy < o.h; dy++) for (let dx = 0; dx < o.w; dx++) G.solid[o.y + dy][o.x + dx] = false; o.indoor = FLOOR_IN.has(map[o.y][o.x]); }
   buildSpots();
   computeLight();
   renderBG(bctx); renderMiniBg(); ectx.clearRect(0, 0, G.W, G.H);
@@ -146,10 +170,10 @@ function buildSpots() {
   const free = (x, y) => !solidTile(x, y) && tileAt(x, y) !== 'D' && tileAt(x, y) !== '=';
   G.map.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'd') add(x, y, 'dance'); }));
   G.posts = [];
-  const addAround = (o, kind) => {
+  const addAround = (o, kind, extra = {}) => {
     for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
       if (x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h) continue;
-      if (free(x, y) && !S.some(s => s.x === x && s.y === y)) add(x, y, kind, { look: { x: (o.x + o.w / 2) * T, y: (o.y + o.h / 2) * T + 8 } });
+      if (free(x, y) && !S.some(s => s.x === x && s.y === y)) add(x, y, kind, { look: { x: (o.x + o.w / 2) * T, y: (o.y + o.h / 2) * T + 8 }, ...extra });
     }
   };
   for (const o of G.objs) {
@@ -181,7 +205,21 @@ function buildSpots() {
           if (free(o.x + dx, o.y + 1)) add(o.x + dx, o.y + 1, 'sit', { obj: o, approach: [o.x + dx, o.y + 1], view: 'back', seatY: (o.y + 1) * T + 9 });
         }
         break;
-      case 'table': case 'bonfire': addAround(o, 'chat'); break;
+      case 'table': addAround(o, 'chat'); break;
+      case 'bonfire': addAround(o, 'chat', { roast: o }); break;
+      case 'dart': add(o.x, o.y + 3, 'play', { obj: o, dir: DIRS.up, target: { x: o.x * T + 8, y: o.y * T + 8 } }); break;
+      case 'kicker': add(o.x - 1, o.y, 'play', { obj: o, dir: DIRS.right }); add(o.x + o.w, o.y, 'play', { obj: o, dir: DIRS.left }); break;
+      case 'arcade': case 'piano': add(o.x, o.y + o.h, 'play', { obj: o, dir: DIRS.up }); break;
+      case 'swing': add(o.x, o.y, 'play', { obj: o, dir: DIRS.down }); break;
+      case 'shoe': add(o.x - 3, o.y, 'play', { obj: o, dir: DIRS.right, target: { x: o.x * T + 8, y: o.y * T + 10 } }); break;
+      case 'net': add(o.x - 2, o.y, 'play', { obj: o, dir: DIRS.right }); add(o.x + 2, o.y, 'play', { obj: o, dir: DIRS.left }); break;
+      case 'blanket': add(o.x, o.y, 'play', { obj: o, dir: DIRS.down }); break;
+      case 'jetty': {
+        const wet = (x, y) => tileAt(x, y) === '~';
+        if (o.h > 1) { const up = wet(o.x, o.y - 1); add(o.x, up ? o.y : o.y + o.h - 1, 'play', { obj: o, dir: up ? DIRS.up : DIRS.down }); }
+        else { const left = wet(o.x - 1, o.y); add(left ? o.x : o.x + o.w - 1, o.y, 'play', { obj: o, dir: left ? DIRS.left : DIRS.right }); }
+        break;
+      }
       case 'fireplace': for (let dx = 0; dx < o.w; dx++) if (free(o.x + dx, o.y + 1)) add(o.x + dx, o.y + 1, 'chat', { dir: DIRS.up }); break;
     }
   }
@@ -323,6 +361,7 @@ function scores(s) {
     dance: G.music ? n.fu * 1.25 * w.dance + r() : 0,
     sit: n.ti * 1.1 * w.sit + r(),
     air: (G.L.night ? 0.12 : 0.22) * w.air + r(),
+    play: n.fu * 0.95 * w.play + r(),
     wander: 0.08 + r(),
   };
 }
@@ -334,7 +373,7 @@ function choose(s) {
   for (const kind of Object.entries(sc).sort((a, b) => b[1] - a[1]).map(e => e[0])) if (doActivity(s, kind)) return;
   s.state = 'pick'; s.timer = rnd(1, 2);
 }
-const ICON = { toilet: 'wc', drink: 'cup', eat: 'food', chat: 'dots', dance: 'note', sit: 'chair', air: 'sun' };
+const ICON = { toilet: 'wc', drink: 'cup', eat: 'food', chat: 'dots', dance: 'note', sit: 'chair', air: 'sun', play: 'smile' };
 function doActivity(s, kind) {
   const free = k => G.spots.filter(sp => sp.kind === k && !sp.taken && !(sp.obj && sp.obj.broken));
   let ok = false;
@@ -376,6 +415,20 @@ function doActivity(s, kind) {
       break;
     }
     case 'sit': tryList(nearestSpots(s, free('sit'))); break;
+    case 'play': {
+      let best = null, bs = -1e9;
+      for (const sp of free('play')) {
+        const P = PLAY[sp.obj.type]; if (!P || sp.obj.broken) continue;
+        let sc = rnd(0, 0.8) - Math.hypot(sp.x * T + 8 - s.x, sp.y * T + 12 - s.y) * 0.004;
+        if (P.aff.includes(s.trait)) sc += 0.8;
+        if (P.team && G.spots.some(q => q !== sp && q.obj === sp.obj && q.taken)) sc += 1.2;   // Mitspieler wartet schon
+        if (P.rest) sc += s.needs.ti;
+        if (sc > bs) { bs = sc; best = sp; }
+      }
+      ok = takeSpot(s, best);
+      if (ok && PLAY[best.obj.type].team) inviteFriend(s, best);
+      break;
+    }
     case 'air': if (G.outdoor.length) for (let k = 0; k < 4 && !ok; k++) ok = goTo(s, pick(G.outdoor), 'air'); break;
     case 'wander': {
       const [cx, cy] = tileOf(s);
@@ -392,10 +445,11 @@ function doActivity(s, kind) {
 function inviteFriend(s, sp) {
   for (const f of shuffle(s.friends.filter(f => f.alive && !f.hidden && (f.state === 'pick' || (f.state === 'act' && ['air', 'wander', 'sit'].includes(f.goal)))))) {
     if (Math.random() > 0.6) continue;
-    const near = G.spots.filter(q => q.kind === 'chat' && !q.taken && q !== sp && Math.abs(q.x - sp.x) + Math.abs(q.y - sp.y) <= 2);
+    const near = sp.kind === 'play' ? G.spots.filter(q => q.obj === sp.obj && !q.taken && q !== sp)
+      : G.spots.filter(q => q.kind === 'chat' && !q.taken && q !== sp && Math.abs(q.x - sp.x) + Math.abs(q.y - sp.y) <= 2);
     if (!near.length) return;
     release(f); standUp(f);
-    if (takeSpot(f, near[0])) { f.goal = 'chat'; think(f, 'heart', 1); }
+    if (takeSpot(f, near[0])) { f.goal = sp.kind; think(f, 'heart', 1); }
     return;
   }
 }
@@ -441,7 +495,12 @@ function arrive(s) {
     }
     case 'drink': s.timer = 3.2; s.drank = false; return;
     case 'eat': s.timer = rnd(3.5, 6); return;
-    case 'sink': s.timer = 2.2; return;
+    case 'sink': s.timer = Math.random() < 0.4 ? 4.5 : 2.2; return;   // manche prüfen danach noch ihre Wolle im Spiegel
+    case 'play': {
+      s.timer = rnd(10, 18); s.sawT = 0; s.playT = rnd(0, 2);
+      if (sp.obj.type === 'blanket') { s.face = Math.random() < 0.5 ? 1 : -1; s.timer = rnd(14, 24); s.x = (sp.obj.x + sp.obj.w / 2) * T; s.y = sp.obj.y * T + 12; }
+      return;
+    }
   }
   s.timer = rnd(2, 4);
 }
@@ -452,9 +511,10 @@ function updNeeds(s, dt) {
   n.bl = clamp(n.bl + dt * (s.role ? 0.0045 : 0.006), 0, 1);
   n.th = clamp(n.th + dt * 0.007, 0, 1);
   n.hu = clamp(n.hu + dt * 0.0045, 0, 1);
-  n.so = clamp(n.so + dt * (act === 'chat' ? -0.07 : act === 'sit' ? -0.01 : 0.009), 0, 1);
-  n.fu = clamp(n.fu + dt * (act === 'dance' ? -0.075 : G.music ? 0.011 : 0.002), 0, 1);
-  n.ti = clamp(n.ti + dt * (act === 'dance' ? 0.009 : act === 'sit' ? -0.05 : act === 'air' ? -0.01 : 0.0025), 0, 1);
+  const P = act === 'play' ? PLAY[s.spot.obj.type] : null;
+  n.so = clamp(n.so + dt * (act === 'chat' ? -0.07 : act === 'sit' ? -0.01 : P && P.team ? -0.03 : 0.009), 0, 1);
+  n.fu = clamp(n.fu + dt * (act === 'dance' ? -0.075 : P ? -0.06 : G.music ? 0.011 : 0.004), 0, 1);
+  n.ti = clamp(n.ti + dt * (act === 'dance' ? 0.009 : act === 'sit' ? -0.05 : P && P.rest ? -0.04 : act === 'air' ? -0.01 : 0.0025), 0, 1);
 }
 
 function updSheep(s, dt) {
@@ -486,6 +546,7 @@ function updSheep(s, dt) {
         }
       }
       if ((k === 'air' || k === 'wander') && Math.random() < dt * 0.5) { s.dir += rnd(-1.5, 1.5); setFace(s); }
+      if (k === 'play' && playStep(s, dt)) return;
       if (k === 'drink' && !s.drank && s.timer < 1.8) {
         s.drank = true; const o = s.spot.obj;
         if (o.poisoned) { o.poisoned = false; log(`${s.name} hat von der vergifteten Bowle getrunken.`); kill(s, { accident: true }); return; }
@@ -531,6 +592,23 @@ function updSheep(s, dt) {
   if (s.alive && s.state !== 'panic' && s.state !== 'sleep' && s.state !== 'stall' && !s.hidden) vision(s);
 }
 
+// Zeitvertreib: Darts, Kicker, Klavier, Schaukel, Angeln …
+function playStep(s, dt) {
+  const o = s.spot.obj, P = PLAY[o.type];
+  s.playT += dt;
+  if (Math.random() < dt * 0.1) think(s, P.icon, 1.2);
+  if (o.type === 'shoe' && s.playT % 2.2 < dt) o.stuck = (o.stuck || 0) + 1;
+  if (o.type === 'jetty' && Math.random() < dt * 0.025) { think(s, '!', 1.2); for (let k = 0; k < 6; k++) part(s.x + s.face * 14, s.y - 4, '#9cc6f5', 30, 0.5); }
+  if (o.sawed && !o.broken && (s.sawT += dt) > 2.5) {
+    o.broken = true; o.sawed = false;
+    if (o.type === 'swing') { log(`Das Seil reißt! ${s.name} fliegt in hohem Bogen von der Schaukel.`); s.x += s.face * 10; Sound.sfx('thud'); }
+    else { log(`Der Steg bricht ein. ${s.name} versinkt im Teich.`); for (let k = 0; k < 20; k++) part(s.x, s.y - 4, pick(['#9cc6f5', '#ffffff', '#3a7bd5']), 50, 0.7); Sound.sfx('thud'); }
+    kill(s, { accident: true });
+    return true;
+  }
+  return false;
+}
+
 // Personal: DJ legt auf, Barkeeper und Grillmeister bedienen
 function workStaff(s, dt) {
   if (s.needs.bl > 0.88) { log(`${s.name} (${ROLE_LABEL[s.role]}) muss mal und macht Pause.`); s.state = 'pick'; if (!doActivity(s, 'toilet')) s.timer = 1; return; }
@@ -569,15 +647,16 @@ function follow(e, speed, dt) {
 function vision(s) {
   for (const b of G.bodies) {
     if (b.carried) continue;
-    if (sees(s, b.x, b.y)) { b.reported = true; panic(s, `${s.name} hat eine Leiche gefunden!`); return; }
+    if (sees(s, b.x, b.y)) { b.reported = true; panic(s, `${s.name} hat eine Leiche gefunden!`); callDog('body', b); return; }
   }
   const p = G.p;
-  if (p.carry && sees(s, p.x, p.y)) { p.known = true; panic(s, `${s.name} hat dich mit einer Leiche gesehen!`); }
+  if (p.carry && sees(s, p.x, p.y)) { p.known = true; panic(s, `${s.name} hat dich mit einer Leiche gesehen!`); callDog('body', p); }
 }
 function discoverCorpse(s, o) {
   const c = o.corpse; o.corpse = null; G.hidden = Math.max(0, G.hidden - 1);
   G.bodies.push({ ...c, x: o.x * T + 8, y: (o.y + 1) * T + 10, reported: true, carried: false });
   release(s); panic(s, `${s.name} öffnet die Kabine … und schreit!`);
+  callDog('body', G.bodies[G.bodies.length - 1]);
 }
 function startle(src, radius, except) {
   for (const o of G.sheep) {
@@ -602,7 +681,7 @@ function escape(s) {
   G.escaped++;
   Sound.sfx('escape'); log(`${s.name} ist geflohen und holt den Hütehund!`);
   if (G.escaped >= G.L.maxEscape) { finish(false, 'escaped'); return; }
-  callDog(); checkWin();
+  callDog('escape'); checkWin();
 }
 function kill(s, { accident = false, burnt = false } = {}) {
   if (!s.alive) return;
@@ -625,6 +704,8 @@ function moveP(e, dx, dy) { if (!hit(e.x + dx, e.y)) e.x += dx; if (!hit(e.x, e.
 const keys = {}, touch = { vx: 0, vy: 0 };
 function updPlayer(dt) {
   const p = G.p; p.cool -= dt; p.swing -= dt; p.moving = false;
+  for (const o of G.objs) if (o.hideShake > 0) o.hideShake -= dt;
+  if (p.hideIn && !p.action) return;
   if (p.action) {
     p.action.t += dt; watchAction();
     if (p.action && p.action.t >= p.action.dur) { const a = p.action; p.action = null; a.done(); }
@@ -640,10 +721,10 @@ function updPlayer(dt) {
   }
   if (p.carry) { p.carry.x = p.x - 12 * p.face; p.carry.y = p.y + 2; }
 }
-function witnesses(cb) { const p = G.p; for (const s of G.sheep) if (s.alive && !s.hidden && s.state !== 'panic' && s.state !== 'sleep' && sees(s, p.x, p.y)) cb(s); }
+function witnesses(cb) { const p = G.p; if (p.hideIn) return; for (const s of G.sheep) if (s.alive && !s.hidden && s.state !== 'panic' && s.state !== 'sleep' && sees(s, p.x, p.y)) cb(s); }
 function attack() {
   const p = G.p;
-  if (p.action || p.cool > 0 || p.carry || G.over) return;
+  if (p.action || p.cool > 0 || p.carry || p.hideIn || G.over) return;
   p.cool = 0.5; p.swing = 0.22;
   let best = null, bd = 20;
   for (const s of G.sheep) if (s.alive && !s.hidden) { const d = dist(s, p); if (d < bd) { bd = d; best = s; } }
@@ -653,7 +734,7 @@ function attack() {
   kill(best); Sound.sfx('bite'); G.shake = 0.15;
   witnesses(s => { p.known = true; panic(s, `${s.name} hat den Angriff gesehen!`); });
   startle(p, 32);
-  if (G.dog && sees(G.dog, p.x, p.y, 104, 1.2)) p.known = true;
+  for (const d of G.dogs) if (sees(d, p.x, p.y, 104, 1.2)) p.known = true;
 }
 function watchAction() {
   const a = G.p.action, p = G.p;
@@ -669,6 +750,7 @@ function nearRect(o, x, y) { const rx = o.x * T, ry = o.y * T, cx = clamp(x, rx,
 function findAction() {
   const p = G.p, x = p.x, y = p.y - 4;
   if (p.action || G.over) return null;
+  if (p.hideIn) return { label: 'Versteck verlassen', at: p.hideIn, run: leaveHide };
   const near = G.objs.filter(o => !o.wall || o.type === 'switch').map(o => [o, nearRect(o, x, y)]).filter(([, d]) => d < 12).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   const isLoo = o => o.type === 'stall' || o.type === 'loo';
   if (p.carry) {
@@ -683,7 +765,7 @@ function findAction() {
   for (const bo of G.bodies) { const d = dist(bo, p); if (d < bd) { bd = d; b = bo; } }
   if (b) return { label: 'Leiche tragen', atBody: b, run: () => pickup(b) };
   for (const o of near) {
-    if (isLoo(o) && o.occ) return { label: `Kabine stürmen (${o.occ.name})`, at: o, dur: 0.9, risky: 'attack', done: () => stallKill(o) };
+    if (isLoo(o) && o.occ && o.occ !== p) return { label: `Kabine stürmen (${o.occ.name})`, at: o, dur: 0.9, risky: 'attack', done: () => stallKill(o) };
     if (isLoo(o) && o.corpse) return { label: 'Leiche aus der Kabine holen', at: o, run: () => takeFromStall(o) };
     if (o.type === 'chest') return { label: p.known ? 'Verkleidung wechseln' : 'Verkleidung wechseln (du bist unerkannt)', at: o, dur: 1.5, done: () => { p.known = false; Sound.sfx('hide'); log('Frische Wolle, neues Glück. Niemand erkennt dich mehr.'); } };
     if (o.trap === 'dark') {
@@ -692,10 +774,26 @@ function findAction() {
       return { label: o.label, at: o, dur: o.time, risky: 'sus', done: () => trigger(o) };
     }
     if (o.trap && !o.used && !o.broken) return { label: o.label, at: o, dur: o.time, risky: 'sus', done: () => trigger(o) };
+    if (o.pHide && !(isLoo(o) && (o.occ || o.corpse))) return { label: o.pHide, at: o, dur: 0.45, risky: 'sus', done: () => enterHide(o) };
   }
   return null;
 }
 function interact() { const a = findAction(); if (!a) return; if (a.dur) { G.p.action = { ...a, t: 0 }; Sound.sfx('click'); } else a.run(); }
+// Wolf versteckt sich
+function enterHide(o) {
+  const p = G.p; p.hideIn = o; p.moving = false; o.hideShake = 0.5; o.peek = true;
+  if (o.type === 'stall' || o.type === 'loo') o.occ = p;
+  Sound.sfx('hide');
+  for (const d of G.dogs) if ((d.state === 'chase' || d.state === 'search') && sees(d, p.x, p.y, 104, 1.2)) {
+    d.state = 'dig'; d.digAt = o; d.path = []; d.bubble = { c: '!', t: 3 };
+  }
+  log(G.dogs.some(d => d.state === 'dig') ? 'Der Spürhund hat genau gesehen, wo du hineingekrochen bist …' : 'Du hältst still und lauschst.');
+}
+function leaveHide() {
+  const p = G.p, o = p.hideIn; if (!o) return;
+  if (o.occ === p) o.occ = null;
+  o.peek = false; o.hideShake = 0.4; p.hideIn = null; Sound.sfx('hide');
+}
 function pickup(b) { G.p.carry = b; b.carried = true; Sound.sfx('pick'); }
 function drop() { const b = G.p.carry; b.carried = false; b.x = G.p.x; b.y = G.p.y + 1; G.p.carry = null; Sound.sfx('pick'); }
 function hideBody(o) {
@@ -725,6 +823,10 @@ function trigger(o) {
     case 'explode': o.used = true; G.fuses.push({ o, t: o.fuse, kind: 'explode' }); log(o.type === 'grill' ? 'Es zischt am Grill …' : o.type === 'stove' ? 'Gas strömt aus dem Herd …' : 'Die Box fängt an zu brummen …'); break;
     case 'poison': o.used = true; o.poisoned = true; Sound.sfx('poison'); log(`${o.type === 'punch' ? 'Die Bowle' : o.drink === 'lemon' ? 'Die Limo' : 'Das Getränk'} ist vergiftet. Prost!`); break;
     case 'loft': o.used = true; G.fuses.push({ o, t: 0.7, kind: 'loft' }); Sound.sfx('click'); log('Die Luke knarzt …'); break;
+    case 'saw':
+      o.used = true; o.sawed = true; Sound.sfx('click');
+      log(o.type === 'swing' ? 'Das Seil ist angesägt. Wer als Nächstes schaukelt, fliegt.' : 'Die Bretter sind angesägt. Petri Heil!');
+      break;
     case 'bees': o.used = true; G.fuses.push({ o, t: 1.4, kind: 'bees' }); Sound.sfx('bees'); log('Bsss. Die Bienen sind schlecht gelaunt.'); break;
     case 'dark':
       G.dark = 14; G.switchCd = 35; Sound.sfx('click'); log('Licht aus! In der Scheune sieht man kaum noch etwas.');
@@ -775,49 +877,149 @@ function updMusic() {
   else { log(!speakersOk ? 'Die Boxen sind hin. Stille.' : dj && !dj.alive ? 'Die Musik ist aus. Wo ist der DJ?' : `${dj ? dj.name : 'Der DJ'} macht Pause – die Musik ist aus.`); Sound.stopMusic(); }
 }
 
-// ---------- Hütehund ----------
-function callDog() { if (G.dog) { G.dog.patrolT = Math.max(G.dog.patrolT, 22); return; } if (G.dogTimer < 0) G.dogTimer = 2.5; }
-function spawnDog() {
-  const [gx, gy] = G.L.gate;
-  G.dog = { x: gx * T + 8, y: gy * T + 12, dir: -Math.PI / 2, face: 1, state: 'patrol', path: [], timer: 0, patrolT: 30, lost: 0, repath: 0, anim: 0, moving: false, bubble: null };
-  Sound.sfx('bark'); log('Der Hütehund ist da und schnüffelt herum!');
+// ---------- Spürhunde ----------
+// Wird eine Leiche gefunden, kommt ein Spürhund. Er schnüffelt an der Leiche, nimmt die Witterung auf und
+// sucht den Täter: Er läuft Stellen in der Nähe der Spur ab und beschnüffelt Verstecke. Wer ihm zu nahe
+// kommt, wird gerochen; wer sich vor seinen Augen versteckt, wird herausgezogen.
+const DOG_MAX = 2, SMELL = 40;
+function callDog(reason, at) {
+  const active = G.dogs.filter(d => d.state !== 'leave');
+  if (at) for (const d of active) if (d.state === 'search' || d.state === 'leave') { d.state = 'inv'; d.tb = at; d.path = []; }
+  if (active.length + G.dogQ.length >= DOG_MAX) return;
+  if (reason === 'body' && active.length && G.dogQ.length) return;
+  G.dogQ.push({ t: reason === 'body' ? 5 : 2.5, reason, at });
 }
-function updDog(dt) {
-  const d = G.dog, p = G.p; d.anim += dt; d.moving = false;
+function spawnDog(job) {
+  const [gx, gy] = G.L.gate, n = G.dogs.length;
+  const d = { id: n, x: gx * T + 8 + n * 6, y: gy * T + 12, dir: -Math.PI / 2, face: 1, state: 'search', path: [], timer: 0, searchT: 45,
+    lost: 0, repath: 0, anim: 0, moving: false, bubble: null, center: null, scentT: 0, checked: new Set(), tb: null, sniffObj: null };
+  if (job.at && G.bodies.includes(job.at)) { d.state = 'inv'; d.tb = job.at; }
+  else { const s = pick(G.sheep.filter(s => s.alive && !s.hidden)) || G.p; d.center = { x: s.x, y: s.y }; }
+  G.dogs.push(d);
+  Sound.sfx('bark');
+  log(job.reason === 'body' ? 'Ein Spürhund ist eingetroffen und nimmt die Witterung auf!' : 'Der Hütehund ist da und schnüffelt herum!');
+}
+function startSearch(d, at, noise) {
+  d.state = 'search'; d.path = []; d.sniffObj = null; d.checked = new Set();
+  d.center = { x: at.x + rnd(-noise, noise) * T, y: at.y + rnd(-noise, noise) * T };
+  d.searchT = Math.max(d.searchT, 30); d.scentT = 7;
+}
+function startChase(d, msg) {
+  const p = G.p;
+  if (p.hideIn) leaveHide();
+  p.known = true; d.state = 'chase'; d.lost = 0; d.repath = 0; d.path = [];
+  d.bubble = { c: '!', t: 2 }; Sound.sfx('bark'); log(msg);
+}
+function hideSpots() { return G.objs.filter(o => (o.pHide || o.hide) && !o.broken); }
+function frontTile(o) {
+  for (const [x, y] of [[o.x - 1, o.y], [o.x + o.w, o.y], [o.x, o.y + o.h], [o.x, o.y - 1], [o.x + o.w - 1, o.y + o.h]]) if (!solidTile(x, y)) return [x, y];
+  return null;
+}
+function nextSniff(d) {
+  const c = d.center, near = hideSpots().filter(o => !d.checked.has(o) && Math.hypot((o.x + 0.5) * T - c.x, (o.y + 0.5) * T - c.y) < 6.5 * T);
+  if (near.length && Math.random() < 0.6) {
+    const o = near.sort((a, b) => Math.hypot(a.x * T - c.x, a.y * T - c.y) - Math.hypot(b.x * T - c.x, b.y * T - c.y))[Math.floor(Math.random() * Math.min(2, near.length))];
+    const ft = frontTile(o), path = ft && findPath(tileOf(d), ft);
+    if (path) { d.path = path; d.sniffObj = o; return; }
+    d.checked.add(o);
+  }
+  for (let k = 0; k < 6; k++) {
+    const tx = Math.floor(c.x / T + rnd(-4, 4)), ty = Math.floor(c.y / T + rnd(-4, 4));
+    if (solidTile(tx, ty)) continue;
+    const path = findPath(tileOf(d), [tx, ty]);
+    if (path) { d.path = path; return; }
+  }
+  d.timer = 0.6;
+}
+function updDog(d, dt) {
+  const p = G.p; d.anim += dt; d.moving = false;
   if (d.bubble && (d.bubble.t -= dt) <= 0) d.bubble = null;
-  const seeP = sees(d, p.x, p.y, 104, 1.2);
-  if (seeP && (p.carry || (p.action && p.action.risky === 'attack'))) p.known = true;
-  if (seeP && p.known && d.state !== 'chase') { d.state = 'chase'; d.lost = 0; d.repath = 0; Sound.sfx('bark'); d.bubble = { c: '!', t: 2 }; log('Der Hütehund hat dich erkannt! Lauf!'); }
+  const visible = !p.hideIn;
+  const seeP = visible && sees(d, p.x, p.y, 104, 1.2);
+  const smell = visible && dist(d, p) < SMELL && los(d.x, d.y - 6, p.x, p.y - 6);
+  const hunting = d.state === 'search' || d.state === 'inv' || d.state === 'sniff';
+  if (d.state !== 'chase' && d.state !== 'dig' && d.state !== 'leave') {
+    if (seeP && (p.known || p.carry || (p.action && p.action.risky))) startChase(d, 'Der Spürhund hat dich erkannt! Lauf und versteck dich!');
+    else if (smell && hunting) startChase(d, 'Der Spürhund hat deine Witterung in der Nase! Lauf!');
+    else if (seeP && d.state === 'search' && !d.eyed) { d.eyed = 4; d.center = { x: p.x, y: p.y }; d.bubble = { c: '?', t: 1.5 }; }
+  }
+  if (d.eyed) d.eyed = Math.max(0, d.eyed - dt);
   for (const b of G.bodies) if (!b.carried && !b.reported && sees(d, b.x, b.y, 104, 1.2)) b.reported = true;
   switch (d.state) {
     case 'chase':
       if ((d.repath -= dt) <= 0) { d.repath = 0.3; d.path = findPath(tileOf(d), tileOf(p)) || []; }
-      if (d.path.length) follow(d, 70, dt);
-      else { const dd = dist(d, p) || 1; d.x += (p.x - d.x) / dd * 70 * dt; d.y += (p.y - d.y) / dd * 70 * dt; faceTo(d, p); d.moving = true; }
-      if (seeP) d.lost = 0; else d.lost += dt;
-      if (d.lost > 3.5 || !p.known) { d.state = 'patrol'; d.path = []; log('Der Hütehund hat deine Spur verloren.'); }
-      if (dist(d, p) < 10) finish(false, 'caught');
+      if (d.path.length) follow(d, 66, dt);
+      else { const dd = dist(d, p) || 1; d.x += (p.x - d.x) / dd * 66 * dt; d.y += (p.y - d.y) / dd * 66 * dt; faceTo(d, p); d.moving = true; }
+      if (seeP) { d.lost = 0; d.last = { x: p.x, y: p.y }; } else d.lost += dt;
+      if (!p.known) { startSearch(d, p, 3); log('Der Spürhund stutzt: neue Wolle, anderer Geruch.'); break; }
+      if (d.lost > 2.5) { startSearch(d, d.last || p, 1.5); d.bubble = { c: '?', t: 2 }; log('Der Spürhund hat dich aus den Augen verloren und schnüffelt herum …'); }
+      if (visible && dist(d, p) < 10) finish(false, 'caught');
       break;
-    case 'patrol': {
-      d.patrolT -= dt;
-      const tgt = G.bodies.filter(b => b.reported && !b.carried).sort((a, b) => dist(a, d) - dist(b, d))[0];
-      if (tgt) { d.state = 'inv'; d.tb = tgt; d.timer = 0; d.path = findPath(tileOf(d), tileOf(tgt)) || []; break; }
-      if (!d.path.length) {
-        if (d.patrolT <= 0) { d.state = 'leave'; d.path = findPath(tileOf(d), G.L.gate) || []; break; }
-        const [cx, cy] = tileOf(d);
-        d.path = findPath([cx, cy], [clamp(cx + Math.round(rnd(-8, 8)), 0, G.cols - 1), clamp(cy + Math.round(rnd(-6, 6)), 0, G.rows - 1)]) || [];
-      } else follow(d, 46, dt);
+    case 'dig': {
+      const o = d.digAt;
+      if (p.hideIn !== o) { startSearch(d, p, 1); break; }
+      if (!d.path.length) { const ft = frontTile(o); d.path = (ft && findPath(tileOf(d), ft)) || []; if (!d.path.length && nearRect(o, d.x, d.y) > 14) { startSearch(d, p, 1); break; } }
+      if (follow(d, 66, dt) || nearRect(o, d.x, d.y - 4) < 14) { leaveHide(); log('Der Spürhund zerrt dich aus dem Versteck!'); finish(false, 'caught'); }
       break;
     }
-    case 'inv':
-      if (!G.bodies.includes(d.tb) || d.tb.carried) { d.state = 'patrol'; d.path = []; break; }
-      if (follow(d, 54, dt) || dist(d, d.tb) < 14) {
-        d.timer += dt;
-        if (d.timer > 1.3) { G.bodies.splice(G.bodies.indexOf(d.tb), 1); G.cleaned++; d.state = 'patrol'; d.path = []; d.patrolT = Math.max(d.patrolT, 15); log('Der Hütehund hat eine Leiche weggeschafft.'); }
+    case 'inv': {
+      const b = d.tb;
+      if (!G.bodies.includes(b) || b.carried) { startSearch(d, b && b.carried ? p : (b || d), 3); break; }
+      if (!d.path.length && (d.repath -= dt) <= 0) { d.repath = 1; d.path = findPath(tileOf(d), tileOf(b)) || []; }
+      if (d.path.length) follow(d, 62, dt);
+      if (dist(d, b) < 16) { d.state = 'sniff'; d.timer = 1.6; d.path = []; d.bubble = { c: '?', t: 1.6 }; faceTo(d, b); }
+      break;
+    }
+    case 'sniff':
+      if ((d.timer -= dt) <= 0) {
+        if (G.bodies.includes(d.tb)) { G.bodies.splice(G.bodies.indexOf(d.tb), 1); G.cleaned++; }
+        Sound.sfx('bark'); d.bubble = { c: '!', t: 1.2 };
+        startSearch(d, p.hideIn ? (p.hidePos || p) : p, p.hideIn ? 6 : 4);
+        log('Der Spürhund hat die Spur aufgenommen und sucht den Täter!');
       }
       break;
-    case 'leave': if (follow(d, 46, dt)) { G.dog = null; log('Der Hütehund ist wieder abgezogen.'); } break;
+    case 'search': {
+      d.searchT -= dt;
+      if (d.searchT <= 0) { d.state = 'leave'; d.path = findPath(tileOf(d), G.L.gate) || []; log('Der Spürhund gibt die Suche auf.'); break; }
+      if ((d.scentT -= dt) <= 0) {             // Witterung auffrischen: ohne Versteck führt die Spur zu dir
+        d.scentT = 8;
+        if (!p.hideIn) { d.center = { x: p.x + rnd(-4, 4) * T, y: p.y + rnd(-4, 4) * T }; d.checked = new Set(); }
+        else d.center = { x: d.center.x + rnd(-2.5, 2.5) * T, y: d.center.y + rnd(-2.5, 2.5) * T };
+      }
+      const reported = G.bodies.find(b => b.reported && !b.carried && dist(b, d) < 120);
+      if (reported) { d.state = 'inv'; d.tb = reported; d.path = []; break; }
+      if (d.path.length) { if (follow(d, d.sniffObj ? 46 : 40, dt) && d.sniffObj) { d.state = 'sniffSpot'; d.timer = 1.8; faceTo(d, center(d.sniffObj)); d.bubble = { c: '?', t: 1.8 }; } }
+      else if ((d.timer -= dt) <= 0) nextSniff(d);
+      if (Math.random() < dt * 3) part(d.x + d.face * 8, d.y - 4, '#d9cbb0', 10, 0.3);
+      break;
+    }
+    case 'sniffSpot': {
+      const o = d.sniffObj;
+      if (Math.random() < dt * 6) part((o.x + 0.5) * T, o.y * T + 8, '#d9cbb0', 14, 0.4);
+      if ((d.timer -= dt) > 0) break;
+      d.checked.add(o); d.sniffObj = null; d.state = 'search'; d.timer = 0.3;
+      if (p.hideIn === o) {
+        if (Math.random() < (o.find || 0.5)) { startChase(d, 'Der Spürhund hat dich im Versteck erschnüffelt! Lauf!'); break; }
+        log('Der Spürhund schnüffelt an deinem Versteck … und trottet weiter. Puh.');
+      }
+      if (o.stored > 0 || o.corpse) {          // versteckte Leichen kann er auch finden
+        if (Math.random() < 0.5) {
+          if (o.corpse) o.corpse = null; else o.stored--;
+          G.hidden = Math.max(0, G.hidden - 1); G.cleaned++; Sound.sfx('bark'); d.bubble = { c: '!', t: 1.5 };
+          d.center = { x: (o.x + 0.5) * T, y: (o.y + 1) * T }; d.searchT += 10;
+          log('Der Spürhund hat eine versteckte Leiche gefunden und weggeschafft. Er sucht jetzt noch gründlicher.');
+        }
+      }
+      break;
+    }
+    case 'leave': if (follow(d, 46, dt)) { d.gone = true; log('Der Spürhund ist wieder abgezogen.'); } break;
   }
+}
+function updDogs(dt) {
+  for (const j of G.dogQ) if ((j.t -= dt) <= 0) { j.done = true; spawnDog(j); }
+  G.dogQ = G.dogQ.filter(j => !j.done);
+  for (const d of G.dogs) updDog(d, dt);
+  G.dogs = G.dogs.filter(d => !d.gone);
 }
 
 // ---------- Effekte & Ablauf ----------
@@ -853,8 +1055,9 @@ function update(dt) {
   }
   updMusic();
   updFuses(dt);
-  if (G.dogTimer > 0 && (G.dogTimer -= dt) <= 0) { G.dogTimer = -1; spawnDog(); }
-  if (G.dog && mode === 'play') updDog(dt);
+  if (mode === 'play' && !G.over) updDogs(dt);
+  for (const o of G.objs) o.inUse = 0;
+  for (const s of G.sheep) if (s.alive && s.state === 'act' && s.spot && s.spot.kind === 'play') s.spot.obj.inUse++;
   for (const q of G.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 120 * dt; q.vx *= 0.96; }
   G.parts = G.parts.filter(q => q.life > 0);
   const [ptx, pty] = tileOf(G.p);
