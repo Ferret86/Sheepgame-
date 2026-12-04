@@ -29,9 +29,22 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 - Gesehen werden beim Fallenstellen macht dich trotzdem verdächtig.
 - Zu viele Flüchtlinge (siehe Level), und das Fest ist verloren.
 
+## Das Leben der Schafe
+
+- Jedes Schaf hat Bedürfnisse (Blase, Durst, Hunger, Gesellschaft, Spaß, Müdigkeit) und einen Charakter (Partylöwe, Plaudertasche, Vielfraß, Schluckspecht, Mauerblümchen, Frischluftfan).
+- Schafe gehen aufs Klo, stellen sich an, waschen sich danach die Hände und rennen in der Not hinter einen Busch.
+- Cliquen treffen sich zum Quatschen, Paare tanzen zusammen, Gedankenblasen zeigen, was sie vorhaben.
+- Personal: Der DJ macht die Musik (Pause = Stille), der Barkeeper und der Grillmeister bedienen.
+- Wer zu viel trinkt, torkelt und schläft irgendwann ein.
+- Eine Leiche in der Klokabine bleibt versteckt, bis das nächste Schaf die Tür öffnet.
+- Steht der Wolf nah an einem Schaf, zeigt die Leiste unter dem Spielfeld, wer es ist und was es vorhat.
+
 ## Aufbau
 
-- `js/levels.js`: Karten, Objekte und Level-Einstellungen (neues Fest = neuer Eintrag in `LEVELS`). Karten dürfen beliebig groß sein, die Kamera folgt dem Wolf.
-- `js/sprites.js`: humanoide Pixelart-Figuren (Köpfe/Rumpf als Zeichenketten, Arme und Beine je nach Pose)
+- `tools/build_levels.py`: erzeugt `js/levels.js` (Karten mit Räumen, Objekte, Klo-Schlangen). Nach Änderungen `python3 tools/build_levels.py` ausführen; das Skript prüft auch, ob Objekte richtig stehen.
+- `js/levels.js`: generierte Level-Daten. Karten dürfen beliebig groß sein, die Kamera folgt dem Wolf.
+- `js/sprites.js`: prozedurale Pixelart-Figuren mit Schattierung, drei Ansichten, Posen und Accessoires
+- `js/art.js`: Kacheln, Wände, Möbel und Deko
 - `js/audio.js`: Musik und Soundeffekte per WebAudio
-- `js/game.js`: Spiellogik, KI, Rendering, Bildschirme
+- `js/game.js`: Spiellogik, Schaf-KI, Personal, Fallen, Hütehund
+- `js/render.js`: Zeichnen, Licht, HUD, Bildschirme, Eingabe

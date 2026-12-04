@@ -57,7 +57,8 @@ button:focus-visible{outline:3px solid var(--hay);outline-offset:2px}
 .stats div{background:var(--panel2);border-radius:8px;padding:6px 10px}
 .stats dt{font-size:13px;color:var(--dim)}.stats dd{margin:0;font:700 22px 'Pixelify Sans',monospace}
 .below{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:start;padding:10px 6px 2px;color:#f6e6cf;font-size:14px}
-#hint{min-height:22px}#hint .dim{color:#d9c0a6}
+#hint{min-height:22px}#hint .dim,#who .dim{color:#d9c0a6}
+#who{grid-column:1/-1;min-height:22px;font-size:13px;color:#f6e6cf}#who b{color:var(--hay);font-weight:700}
 kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bottom-width:3px;border-radius:5px;padding:0 6px;font:700 13px 'Pixelify Sans',monospace;color:var(--hay)}
 #log{list-style:none;margin:4px 0 0;padding:0;font-size:13px;color:#f1dcc2;grid-column:1/-1;min-height:3.4em}
 .tools{display:flex;gap:6px}
@@ -105,6 +106,7 @@ kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bott
     <div class="below">
       <div id="hint"></div>
       <div class="tools"><button id="cones" type="button">Sichtkegel (V)</button><button id="mute" type="button">Ton an</button></div>
+      <div id="who"></div>
       <ul id="log"></ul>
     </div>
     <div id="touch">
@@ -120,6 +122,7 @@ kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bott
         <li><b><kbd>WASD</kbd> oder Pfeiltasten</b> laufen</li>
         <li><b><kbd>Leertaste</kbd></b> beißen (ganz nah ran)</li>
         <li><b><kbd>E</kbd></b> Leiche tragen, ablegen, verstecken, Fallen stellen, Verkleidung wechseln</li>
+        <li><b>Nah an einem Schaf</b> siehst du unter dem Spielfeld, wer es ist und was es gerade vorhat.</li>
         <li><b><kbd>V</kbd></b> Sichtkegel · <b><kbd>N</kbd></b> Minikarte · <b><kbd>M</kbd></b> Ton · <b><kbd>P</kbd></b> Pause</li>
       </ul>
     </section>
@@ -137,6 +140,8 @@ kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bott
 <script src="js/levels.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/art.js"></script>
 <script src="js/game.js"></script>
+<script src="js/render.js"></script>
 </body>
 </html>
