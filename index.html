@@ -28,8 +28,11 @@ header p{margin:0;color:var(--dim)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:13px}
 .pill.ok{background:#1d4a39;color:#8ff0c2}.pill.warn{background:#5a4512;color:#ffd97a}.pill.bad{background:#6a1622;color:#ffb3bc;animation:blink .6s steps(2) infinite}
 @keyframes blink{50%{opacity:.6}}
-.screen{position:relative;aspect-ratio:384/224;background:#000;border-radius:6px;overflow:hidden;border:3px solid #1a0f0a}
-canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden;border:3px solid #1a0f0a}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+#game{position:absolute;inset:0;width:100%;height:100%}
+#mini{position:absolute;top:8px;right:8px;width:clamp(90px,20%,200px);height:auto;opacity:.85;border:2px solid #1a0f0a;border-radius:4px;background:#000;pointer-events:none}
+#mini[hidden]{display:none}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(14,8,22,.72);padding:12px;overflow:auto}
 #overlay[hidden]{display:none}
 .card{background:var(--panel);border:2px solid #4a3560;border-radius:12px;padding:clamp(14px,2.4vw,26px);max-width:560px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -95,7 +98,8 @@ kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bott
       <span id="h-time">0:00</span>
     </div>
     <div class="screen">
-      <canvas id="game" width="384" height="224" aria-label="Spielfeld"></canvas>
+      <canvas id="game" width="320" height="180" aria-label="Spielfeld"></canvas>
+      <canvas id="mini" width="80" height="52" aria-label="Minikarte" hidden></canvas>
       <div id="overlay" hidden></div>
     </div>
     <div class="below">
@@ -116,7 +120,7 @@ kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bott
         <li><b><kbd>WASD</kbd> oder Pfeiltasten</b> laufen</li>
         <li><b><kbd>Leertaste</kbd></b> beißen (ganz nah ran)</li>
         <li><b><kbd>E</kbd></b> Leiche tragen, ablegen, verstecken, Fallen stellen, Verkleidung wechseln</li>
-        <li><b><kbd>V</kbd></b> Sichtkegel ein/aus · <b><kbd>M</kbd></b> Ton · <b><kbd>P</kbd></b> Pause</li>
+        <li><b><kbd>V</kbd></b> Sichtkegel · <b><kbd>N</kbd></b> Minikarte · <b><kbd>M</kbd></b> Ton · <b><kbd>P</kbd></b> Pause</li>
       </ul>
     </section>
     <section>

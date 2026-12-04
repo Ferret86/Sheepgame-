@@ -1,10 +1,15 @@
 {
 // ---------- Setup ----------
 const cvs = document.getElementById('game'), ctx = cvs.getContext('2d');
-const W = COLS * T, H = ROWS * T;
-cvs.width = W; cvs.height = H; ctx.imageSmoothingEnabled = false;
-const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
-const [bg, bctx] = mk(), [dk, dctx] = mk(), [decal, ectx] = mk();
+const VW = 320, VH = 180;                    // Bildausschnitt in Pixeln (Kamera)
+cvs.width = VW; cvs.height = VH; ctx.imageSmoothingEnabled = false;
+let COLS = 0, ROWS = 0, W = 0, H = 0;        // Kartengröße, pro Level gesetzt
+const mk = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; };
+const [bg, bctx] = mk(), [dk, dctx] = mk(), [decal, ectx] = mk(), [indoor, ictx] = mk();
+const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
+const [miniBg, mbctx] = mk();
+const cam = { x: 0, y: 0 };
+let showMini = true;
 
 const SOLID_T = new Set(['#', 'f', 'T', '~']);
 const BLOCK_T = new Set(['#', 'T']);
@@ -66,7 +71,7 @@ function los(x0, y0, x1, y1) {
   return true;
 }
 function rangeFor(x, y, range) {
-  return (G.dark > 0 && tileAt(Math.floor(x / T), Math.floor((y - 2) / T)) !== 'd') ? Math.min(range, 30) : range;
+  return (G.dark > 0 && tileAt(Math.floor(x / T), Math.floor((y - 2) / T)) === '.') ? Math.min(range, 30) : range;
 }
 function sees(v, x, y, range = VIEW, half = HALF) {
   const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy);
@@ -83,6 +88,9 @@ function faceTo(e, t) { e.dir = Math.atan2(t.y - e.y, t.x - e.x); setFace(e); }
 // ---------- Level laden ----------
 function loadLevel(i) {
   const L = LEVELS[i];
+  COLS = Math.max(...L.map.map(r => r.length)); ROWS = L.map.length; W = COLS * T; H = ROWS * T;
+  for (const c of [bg, dk, decal, indoor]) { c.width = W; c.height = H; }
+  miniBg.width = mini.width = COLS * 2; miniBg.height = mini.height = ROWS * 2;
   const map = L.map.map(r => (r + ','.repeat(COLS)).slice(0, COLS));
   G = {
     L, i, map, time: 0, beat: 0, beatNew: false, sheep: [], bodies: [], parts: [], fuses: [], piles: [],
@@ -105,6 +113,9 @@ function loadLevel(i) {
   G.spots.forEach(s => s.taken = null);
 
   renderBG(); ectx.clearRect(0, 0, W, H);
+  const dance = G.spots.filter(s => s.kind === 'dance');
+  G.danceC = dance.length ? { x: dance.reduce((a, s) => a + s.x, 0) / dance.length * T + 8, y: dance.reduce((a, s) => a + s.y, 0) / dance.length * T + 8 } : null;
+  cam.x = clamp(L.start[0] * T - VW / 2, 0, Math.max(0, W - VW)); cam.y = clamp(L.start[1] * T - VH / 2, 0, Math.max(0, H - VH));
   G.p = { x: L.start[0] * T + 8, y: L.start[1] * T + 12, dir: 0, face: 1, carry: null, known: false, action: null, cool: 0, swing: 0, anim: 0, moving: false };
 
   const free = [];
@@ -183,6 +194,15 @@ function renderBG() {
         px(c, '#4a2420', X + Math.floor(hash(tx, ty) * 12), Y + Math.floor(hash(tx, ty, 3) * 12), 3, 1);
       }
     }
+  }
+  // Maske fürs Licht-aus (nur innen) und Grundbild der Minikarte
+  ictx.clearRect(0, 0, W, H); ictx.fillStyle = 'rgba(8,5,22,0.88)';
+  const MC = { '#': '#5e1a15', '.': '#94603a', 'd': '#a46bff', ',': '#4c8a3c', 'f': '#6b4f30', 'T': '#24522a', '~': '#3a7bd5', 'p': '#b8956a', '=': '#f2c94c' };
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+    const ch = G.map[ty][tx];
+    if (ch === '.' || ch === '#' || ch === 'd') ictx.fillRect(tx * T, ty * T, T, T);
+    mbctx.fillStyle = G.solid[ty][tx] && ch !== '#' && ch !== 'T' && ch !== '~' && ch !== 'f' ? '#2a1a10' : (MC[ch] || '#4c8a3c');
+    mbctx.fillRect(tx * 2, ty * 2, 2, 2);
   }
   // Bäume zuletzt, damit die Kronen überlappen dürfen
   for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (G.map[ty][tx] === 'T') {
@@ -354,7 +374,7 @@ function updPlayer(dt) {
     moveP(p, vx * sp * dt, vy * sp * dt);
     p.dir = Math.atan2(vy, vx); setFace(p); p.moving = true; p.anim += dt;
   }
-  if (p.carry) { p.carry.x = p.x - 7 * p.face; p.carry.y = p.y + 1; }
+  if (p.carry) { p.carry.x = p.x - 12 * p.face; p.carry.y = p.y + 2; }
 }
 
 function witnesses(cb) {
@@ -586,58 +606,75 @@ function update(dt) {
   if (G.dog && mode === 'play') updDog(dt);
   for (const q of G.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 120 * dt; q.vx *= 0.96; }
   G.parts = G.parts.filter(q => q.life > 0);
+  updCam(dt);
   if (G.over && (G.overT += dt) > 1.2 && mode === 'play') showEnd();
 }
 
 // ---------- Zeichnen ----------
-function drawFig(kind, variant, e, frame, bob = 0) {
-  const [r, l] = sprite(kind, variant, frame);
-  ctx.drawImage(e.face < 0 ? l : r, Math.round(e.x - 8), Math.round(e.y - 12 + bob));
+function drawFig(kind, variant, e, legs, arms, bob = 0) {
+  const [r, l] = figure(kind, variant, legs, arms);
+  ctx.drawImage(e.face < 0 ? l : r, Math.round(e.x - 9), Math.round(e.y - 23 + bob));
 }
 function drawHat(e, bob) {
   if (!e.hat) return;
-  const hx = Math.round(e.x - 8 + (e.face < 0 ? 2 : 13)), ty = Math.round(e.y - 12 + bob);
-  px(ctx, e.hat[1], hx, ty - 3); px(ctx, e.hat[0], hx, ty - 2); px(ctx, e.hat[0], hx - 1, ty - 1, 3, 1); px(ctx, e.hat[1], hx - 1, ty, 3, 1);
+  const hx = Math.round(e.face < 0 ? e.x : e.x - 1), ty = Math.round(e.y - 23 + bob);
+  px(ctx, e.hat[1], hx, ty - 4); px(ctx, e.hat[0], hx, ty - 3); px(ctx, e.hat[0], hx - 1, ty - 2, 3, 1); px(ctx, e.hat[1], hx - 1, ty - 1, 3, 1);
 }
-function shadow(x, y, w = 12) { px(ctx, 'rgba(0,0,0,0.22)', Math.round(x - w / 2), Math.round(y - 1), w, 2); }
+function shadow(x, y, w = 12) { px(ctx, 'rgba(0,0,0,0.25)', Math.round(x - w / 2), Math.round(y - 1), w, 2); }
+const WALK_L = ['a', 'b', 'a', 'b'], WALK_A = ['fwd', 'down', 'back', 'down'];
 
 function drawSheep(s) {
   const dancing = s.state === 'act' && s.spot && s.spot.kind === 'dance';
-  const bob = dancing ? (G.time * (G.L.bpm / 60) % 1 < 0.3 ? -1 : 0) : 0;
-  const frame = s.moving ? Math.floor(s.anim * 8) % 2 : dancing ? G.beat % 2 : 0;
+  const k = s.state === 'act' && s.spot ? s.spot.kind : null;
+  let legs = 'stand', arms = 'down', bob = 0;
+  if (s.moving) {
+    const ph = Math.floor(s.anim * (s.state === 'panic' ? 12 : 8)) % 4;
+    legs = WALK_L[ph]; arms = s.state === 'panic' ? (ph % 2 ? 'up2' : 'up') : WALK_A[ph];
+    bob = ph % 2 ? -1 : 0;
+  } else if (dancing) {
+    const on = (G.beat + s.id) % 2;
+    legs = on ? 'b' : 'stand'; arms = on ? 'up2' : (s.id % 2 ? 'up' : 'fwd');
+    bob = G.time * (G.L.bpm / 60) % 1 < 0.3 ? -1 : 0;
+  } else if (k === 'eat' || k === 'drink') arms = 'fwd';
+  else if (k === 'chat') arms = Math.floor(s.anim * 1.5 + s.id) % 3 === 0 ? 'fwd' : 'down';
   shadow(s.x, s.y);
-  drawFig('sheep', s.variant, s, frame, bob);
+  drawFig('sheep', s.variant, s, legs, arms, bob);
   drawHat(s, bob);
 }
 function drawBody(b) {
-  const [r] = sprite('sheep', b.variant, 0);
-  ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y - 11)); ctx.scale(b.face < 0 ? -1 : 1, -1);
-  ctx.drawImage(r, -8, -12); ctx.restore();
-  // x-Augen
-  const ex = Math.round(b.x - 8 + (b.face < 0 ? 2 : 13)), ey = Math.round(b.y - 6);
-  px(ctx, '#ff3346', ex - 1, ey - 1); px(ctx, '#ff3346', ex + 1, ey + 1); px(ctx, '#ff3346', ex + 1, ey - 1); px(ctx, '#ff3346', ex - 1, ey + 1);
+  const [r, l] = figure('sheep', b.variant, 'stand', 'down');
+  const bx = Math.round(b.x), by = Math.round(b.y - 7);
+  px(ctx, 'rgba(0,0,0,0.25)', bx - 12, by + 7, 24, 2);
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(b.face < 0 ? -Math.PI / 2 : Math.PI / 2);
+  ctx.drawImage(b.face < 0 ? l : r, -9, -12); ctx.restore();
+  const ex = b.face < 0 ? bx - 8 : bx + 7, ey = b.face < 0 ? by + 4 : by + 2;  // x-Augen
+  for (const [dx, dy] of [[-1, -1], [1, 1], [1, -1], [-1, 1], [0, 0]]) px(ctx, '#ff3346', ex + dx, ey + dy);
 }
 function drawPlayer() {
   const p = G.p;
-  const frame = p.moving ? Math.floor(p.anim * 9) % 2 : 0;
-  ctx.strokeStyle = p.known ? 'rgba(255,77,94,0.75)' : 'rgba(255,79,139,0.45)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.ellipse(Math.round(p.x) + 0.5, Math.round(p.y) - 0.5, 8, 3, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = p.known ? 'rgba(255,77,94,0.8)' : 'rgba(255,79,139,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(Math.round(p.x) + 0.5, Math.round(p.y) - 0.5, 9, 3.5, 0, 0, 7); ctx.stroke();
   shadow(p.x, p.y);
   if (p.carry) drawBody(p.carry);
-  drawFig('wolf', 'white', p, frame, p.swing > 0 ? -1 : 0);
-  if (p.swing > 0) { // Biss-Andeutung
-    const sx = Math.round(p.x + p.face * 10);
-    px(ctx, '#fff', sx, Math.round(p.y - 8), 1, 3); px(ctx, '#fff', sx + p.face * 2, Math.round(p.y - 7), 1, 3);
+  let legs = 'stand', arms = 'down', bob = 0;
+  if (p.moving) { const ph = Math.floor(p.anim * 9) % 4; legs = WALK_L[ph]; arms = p.carry ? 'back' : WALK_A[ph]; bob = ph % 2 ? -1 : 0; }
+  else if (p.carry) arms = 'back';
+  if (p.swing > 0 || p.action) arms = 'fwd';
+  drawFig('wolf', 'white', p, legs, arms, bob);
+  if (p.swing > 0) { // Biss
+    const sx = Math.round(p.x + p.face * 11), sy = Math.round(p.y - 18);
+    px(ctx, '#fff', sx, sy, 1, 3); px(ctx, '#fff', sx + p.face * 2, sy + 1, 1, 3); px(ctx, '#fff', sx + p.face * 4, sy, 1, 3);
   }
   if (p.action) {
-    const w = 16, f = clamp(p.action.t / p.action.dur, 0, 1), X = Math.round(p.x - 8), Y = Math.round(p.y - 20);
+    const w = 18, f = clamp(p.action.t / p.action.dur, 0, 1), X = Math.round(p.x - 9), Y = Math.round(p.y - 33);
     px(ctx, '#1d1518', X - 1, Y - 1, w + 2, 4); px(ctx, '#3a2b3d', X, Y, w, 2); px(ctx, '#f2c94c', X, Y, Math.round(w * f), 2);
   }
 }
 function drawDog(d) {
-  const frame = d.moving ? Math.floor(d.anim * 10) % 2 : 0;
+  let legs = 'stand', arms = 'down', bob = 0;
+  if (d.moving) { const ph = Math.floor(d.anim * (d.state === 'chase' ? 13 : 9)) % 4; legs = WALK_L[ph]; arms = WALK_A[ph]; bob = ph % 2 ? -1 : 0; }
   shadow(d.x, d.y, 14);
-  drawFig('dog', 'dog', d, frame);
+  drawFig('dog', 'dog', d, legs, arms, bob);
 }
 
 function drawObj(o) {
@@ -753,17 +790,33 @@ function drawCone(e, range, half, col) {
 }
 
 function bubble(e, b) {
-  const x = Math.round(e.x) - 4, y = Math.round(e.y) - 25, col = b.c === '!' ? '#e8283c' : b.c === '?' ? '#c48a00' : '#a46bff';
+  const x = Math.round(e.x) - 4, y = Math.round(e.y) - 37, col = b.c === '!' ? '#e8283c' : b.c === '?' ? '#c48a00' : '#a46bff';
   px(ctx, '#1d1518', x, y, 9, 9); px(ctx, '#fff', x + 1, y + 1, 7, 7); px(ctx, '#1d1518', x + 3, y + 9, 3, 1); px(ctx, '#fff', x + 4, y + 8, 1, 1);
   GLYPH[b.c].forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '1') px(ctx, col, x + 3 + i, y + 2 + j); }));
 }
 
+function updCam(dt) {
+  let tx, ty;
+  if (mode === 'title') { tx = W / 2 + Math.sin(G.time * 0.13) * W * 0.32; ty = H / 2 + Math.cos(G.time * 0.1) * H * 0.3; }
+  else { tx = G.p.x + Math.cos(G.p.dir) * (G.p.moving ? 14 : 0); ty = G.p.y - 10; }
+  const k = mode === 'title' ? 1 : Math.min(1, dt * 6);
+  cam.x += (tx - VW / 2 - cam.x) * k; cam.y += (ty - VH / 2 - cam.y) * k;
+  cam.x = W <= VW ? (W - VW) / 2 : clamp(cam.x, 0, W - VW);
+  cam.y = H <= VH ? (H - VH) / 2 : clamp(cam.y, 0, H - VH);
+}
+const onScreen = (e, m = 0) => e.x > cam.x - m && e.x < cam.x + VW + m && e.y > cam.y - m && e.y < cam.y + VH + 30 + m;
+
 function draw() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
   ctx.save();
-  if (G.shake > 0) ctx.translate(Math.round(rnd(-2, 2) * G.shake * 4), Math.round(rnd(-2, 2) * G.shake * 4));
+  let ox = -Math.round(cam.x), oy = -Math.round(cam.y);
+  if (G.shake > 0) { ox += Math.round(rnd(-2, 2) * G.shake * 4); oy += Math.round(rnd(-2, 2) * G.shake * 4); }
+  ctx.translate(ox, oy);
   ctx.drawImage(bg, 0, 0);
-  // Tanzfläche & Wasser
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+  // Tanzfläche & Wasser (nur sichtbare Kacheln)
+  const x0 = Math.max(0, Math.floor(cam.x / T) - 1), x1 = Math.min(COLS, Math.ceil((cam.x + VW) / T) + 1);
+  const y0 = Math.max(0, Math.floor(cam.y / T) - 1), y1 = Math.min(ROWS, Math.ceil((cam.y + VH) / T) + 1);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const ch = G.map[y][x];
     if (ch === 'd') {
       const ci = (x + y * 2 + G.beat) % 4, on = (G.time * (G.L.bpm / 60)) % 1 < 0.35;
@@ -781,14 +834,14 @@ function draw() {
   }
   // Sichtkegel
   if (showCones) {
-    for (const s of G.sheep) if (s.alive && !s.hidden && s.state !== 'panic') drawCone(s, G.dark > 0 ? 30 : VIEW, HALF, s.state === 'sus' || s.state === 'look' ? 'rgba(255,200,60,0.16)' : 'rgba(255,245,200,0.09)');
+    for (const s of G.sheep) if (s.alive && !s.hidden && s.state !== 'panic' && onScreen(s, 80)) drawCone(s, rangeFor(s.x, s.y, VIEW), HALF, s.state === 'sus' || s.state === 'look' ? 'rgba(255,200,60,0.16)' : 'rgba(255,245,200,0.09)');
     if (G.dog) drawCone(G.dog, G.dark > 0 ? 40 : 100, 1.2, G.dog.state === 'chase' ? 'rgba(255,40,60,0.22)' : 'rgba(255,60,60,0.12)');
   }
   // Tiefensortierung
   const list = [];
-  for (const o of G.objs) list.push({ y: (o.y + o.h) * T - 1, f: () => drawObj(o) });
+  for (const o of G.objs) if (onScreen(center(o), 40)) list.push({ y: (o.y + o.h) * T - 1, f: () => drawObj(o) });
   for (const b of G.bodies) if (!b.carried) list.push({ y: b.y - 6, f: () => drawBody(b) });
-  for (const s of G.sheep) if (s.alive && !s.hidden) list.push({ y: s.y, f: () => drawSheep(s) });
+  for (const s of G.sheep) if (s.alive && !s.hidden && onScreen(s, 20)) list.push({ y: s.y, f: () => drawSheep(s) });
   if (G.dog) list.push({ y: G.dog.y, f: () => drawDog(G.dog) });
   if (mode !== 'title') list.push({ y: G.p.y, f: drawPlayer });
   list.sort((a, b) => a.y - b.y).forEach(e => e.f());
@@ -797,12 +850,11 @@ function draw() {
   // Dunkelheit
   if (G.dark > 0) {
     dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, W, H);
-    dctx.fillStyle = 'rgba(8,5,22,0.86)'; dctx.fillRect(0, 0, W, H);
+    dctx.drawImage(indoor, 0, 0);
     dctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const g = dctx.createRadialGradient(x, y, r * 0.3, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); dctx.fillStyle = g; dctx.fillRect(x - r, y - r, r * 2, r * 2); };
-    const dance = G.spots.filter(s => s.kind === 'dance');
-    if (dance.length) { const cx = dance.reduce((a, s) => a + s.x, 0) / dance.length * T + 8, cy = dance.reduce((a, s) => a + s.y, 0) / dance.length * T + 8; hole(cx, cy, 62); }
-    hole(G.p.x, G.p.y - 6, 26);
+    if (G.danceC) hole(G.danceC.x, G.danceC.y, 80);
+    hole(G.p.x, G.p.y - 10, 32);
     for (const f of G.fuses) { const c = center(f.o); hole(c.x, c.y, 20); }
     ctx.drawImage(dk, 0, 0);
   }
@@ -812,12 +864,37 @@ function draw() {
   if (mode === 'play' && !G.over) {
     const a = findAction();
     if (a && (a.at || a.atBody)) {
-      const t = a.at ? { x: (a.at.x + a.at.w / 2) * T, y: a.at.y * T - (a.at.type === 'loo' ? 12 : 2) } : { x: a.atBody.x, y: a.atBody.y - 14 };
+      const t = a.at ? { x: (a.at.x + a.at.w / 2) * T, y: a.at.y * T - (a.at.type === 'loo' ? 12 : 2) } : { x: a.atBody.x, y: a.atBody.y - 18 };
       const bob = Math.floor(G.time * 4) % 2, X = Math.round(t.x), Y = Math.round(t.y) - 4 - bob;
       px(ctx, '#1d1518', X - 3, Y - 1, 7, 1); px(ctx, '#f2c94c', X - 3, Y, 7, 1); px(ctx, '#f2c94c', X - 2, Y + 1, 5, 1); px(ctx, '#f2c94c', X - 1, Y + 2, 3, 1); px(ctx, '#f2c94c', X, Y + 3, 1, 1);
     }
   }
   ctx.restore();
+  // Pfeile am Bildrand: fliehende Schafe und der Hütehund außerhalb des Bildes
+  if (mode !== 'title') {
+    for (const s of G.sheep) if (s.alive && s.state === 'panic' && !onScreen(s, -4)) edgeArrow(s, '#ff4d5e');
+    if (G.dog && !onScreen(G.dog, -4)) edgeArrow(G.dog, G.dog.state === 'chase' ? '#ff4d5e' : '#6fa0ff');
+  }
+}
+function edgeArrow(e, col) {
+  const cx = VW / 2, cy = VH / 2, dx = e.x - cam.x - cx, dy = e.y - 12 - cam.y - cy;
+  const k = Math.min((VW / 2 - 8) / Math.abs(dx || 1e-6), (VH / 2 - 8) / Math.abs(dy || 1e-6));
+  const x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx);
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a);
+  ctx.fillStyle = '#1d1518'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawMini() {
+  mini.hidden = !showMini || mode === 'title'; if (mini.hidden) return;
+  mctx.clearRect(0, 0, mini.width, mini.height); mctx.drawImage(miniBg, 0, 0);
+  const dot = (e, c, s = 2) => { mctx.fillStyle = c; mctx.fillRect(Math.floor(e.x / T * 2) - (s > 2 ? 1 : 0), Math.floor((e.y - 4) / T * 2) - (s > 2 ? 1 : 0), s, s); };
+  for (const b of G.bodies) if (!b.carried) dot(b, '#7a0f18');
+  for (const s of G.sheep) if (s.alive && !s.hidden) dot(s, s.state === 'panic' ? '#ff4d5e' : '#ffffff');
+  if (G.dog) dot(G.dog, '#6fa0ff', 3);
+  dot(G.p, '#ff4f8b', 3);
+  mctx.strokeStyle = 'rgba(255,255,255,0.7)'; mctx.lineWidth = 1;
+  mctx.strokeRect(Math.round(cam.x / T * 2) + 0.5, Math.round(cam.y / T * 2) + 0.5, Math.round(VW / T * 2) - 1, Math.round(VH / T * 2) - 1);
 }
 
 // ---------- HUD & Bildschirme ----------
@@ -837,7 +914,7 @@ function hud() {
   else { dg.textContent = 'Nicht da'; dg.className = 'pill ok'; }
   const t = Math.floor(G.time); $('h-time').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   const a = mode === 'play' && !G.over ? findAction() : null;
-  $('hint').innerHTML = a ? `<kbd>E</kbd> ${esc(a.label)}` : G.p.carry ? '' : '<span class="dim">Leertaste: beißen · E: Aktion · V: Sichtkegel · P: Pause</span>';
+  $('hint').innerHTML = a ? `<kbd>E</kbd> ${esc(a.label)}` : G.p.carry ? '' : '<span class="dim">Leertaste: beißen · E: Aktion · V: Sichtkegel · N: Karte · P: Pause</span>';
   $('log').innerHTML = G.log.map((l, i) => `<li style="opacity:${1 - i * 0.22}">${esc(l.msg)}</li>`).join('');
 }
 
@@ -918,6 +995,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyE' || e.code === 'KeyK') interact();
   }
   if (e.code === 'KeyV') showCones = !showCones;
+  if (e.code === 'KeyN') { showMini = !showMini; drawMini(); }
   if (e.code === 'KeyM') { Sound.init(); $('mute').textContent = Sound.toggle() ? 'Ton an' : 'Ton aus'; }
   if (e.code === 'KeyP' || e.code === 'Escape') pause();
   if (e.code === 'KeyR' && (mode === 'end' || mode === 'pause')) showIntro(levelIdx);
@@ -950,7 +1028,7 @@ function frame(now) {
   if (mode !== 'pause') update(dt);
   Sound.tick();
   draw();
-  if ((G.hudT -= dt) <= 0) { G.hudT = 0.1; hud(); }
+  if ((G.hudT -= dt) <= 0) { G.hudT = 0.1; hud(); drawMini(); }
   requestAnimationFrame(frame);
 }
 showTitle();
