@@ -647,7 +647,7 @@ function follow(e, speed, dt) {
 function vision(s) {
   for (const b of G.bodies) {
     if (b.carried) continue;
-    if (sees(s, b.x, b.y)) { b.reported = true; panic(s, `${s.name} hat eine Leiche gefunden!`); callDog('body', b); return; }
+    if (sees(s, b.x, b.y)) { b.reported = true; panic(s, b.accident ? `${s.name} hat ein Unfallopfer gefunden!` : `${s.name} hat eine Leiche gefunden!`, b.accident); callDog('body', b); return; }
   }
   const p = G.p;
   if (p.carry && sees(s, p.x, p.y)) { p.known = true; panic(s, `${s.name} hat dich mit einer Leiche gesehen!`); callDog('body', p); }
@@ -655,7 +655,7 @@ function vision(s) {
 function discoverCorpse(s, o) {
   const c = o.corpse; o.corpse = null; G.hidden = Math.max(0, G.hidden - 1);
   G.bodies.push({ ...c, x: o.x * T + 8, y: (o.y + 1) * T + 10, reported: true, carried: false });
-  release(s); panic(s, `${s.name} öffnet die Kabine … und schreit!`);
+  release(s); panic(s, `${s.name} öffnet die Kabine … und schreit!`, c.accident);
   callDog('body', G.bodies[G.bodies.length - 1]);
 }
 function startle(src, radius, except) {
@@ -668,8 +668,9 @@ function startle(src, radius, except) {
     }
   }
 }
-function panic(s, msg) {
+function panic(s, msg, accident = false) {
   if (s.state === 'panic' || !s.alive) return;
+  s.panicAcc = accident;
   s.client = null; release(s); standUp(s); s.state = 'panic'; s.bubble = { c: '!', t: 99 }; s.item = null;
   s.path = findPath(tileOf(s), G.L.gate) || [];
   Sound.sfx('scream'); log(msg);
@@ -681,7 +682,7 @@ function escape(s) {
   G.escaped++;
   Sound.sfx('escape'); log(`${s.name} ist geflohen und holt den Hütehund!`);
   if (G.escaped >= G.L.maxEscape) { finish(false, 'escaped'); return; }
-  callDog('escape'); checkWin();
+  callDog(s.panicAcc ? 'accident' : 'escape'); checkWin();
 }
 function kill(s, { accident = false, burnt = false } = {}) {
   if (!s.alive) return;
@@ -882,9 +883,15 @@ function updMusic() {
 // sucht den Täter: Er läuft Stellen in der Nähe der Spur ab und beschnüffelt Verstecke. Wer ihm zu nahe
 // kommt, wird gerochen; wer sich vor seinen Augen versteckt, wird herausgezogen.
 const DOG_MAX = 2, SMELL = 40;
+// Ein Unfall ist kein Mord: Dann räumt der Hund nur auf und sucht niemanden.
+const isMurder = (reason, at) => reason === 'escape' || (reason === 'body' && !(at && at.accident));
 function callDog(reason, at) {
+  if (reason === 'body' && at && at.accident) reason = 'accident';
   const active = G.dogs.filter(d => d.state !== 'leave');
-  if (at) for (const d of active) if (d.state === 'search' || d.state === 'leave') { d.state = 'inv'; d.tb = at; d.path = []; }
+  for (const d of active) {
+    if (isMurder(reason, at) && !d.hunt) { d.hunt = true; d.searchT = Math.max(d.searchT, 45); }
+    if (at && G.bodies.includes(at) && d.state === 'search') { d.state = 'inv'; d.tb = at; d.path = []; }
+  }
   if (active.length + G.dogQ.length >= DOG_MAX) return;
   if (reason === 'body' && active.length && G.dogQ.length) return;
   G.dogQ.push({ t: reason === 'body' ? 5 : 2.5, reason, at });
@@ -892,12 +899,14 @@ function callDog(reason, at) {
 function spawnDog(job) {
   const [gx, gy] = G.L.gate, n = G.dogs.length;
   const d = { id: n, x: gx * T + 8 + n * 6, y: gy * T + 12, dir: -Math.PI / 2, face: 1, state: 'search', path: [], timer: 0, searchT: 45,
-    lost: 0, repath: 0, anim: 0, moving: false, bubble: null, center: null, scentT: 0, checked: new Set(), tb: null, sniffObj: null };
+    lost: 0, repath: 0, anim: 0, moving: false, bubble: null, center: null, scentT: 0, checked: new Set(), tb: null, sniffObj: null,
+    hunt: isMurder(job.reason, job.at) };
   if (job.at && G.bodies.includes(job.at)) { d.state = 'inv'; d.tb = job.at; }
   else { const s = pick(G.sheep.filter(s => s.alive && !s.hidden)) || G.p; d.center = { x: s.x, y: s.y }; }
   G.dogs.push(d);
   Sound.sfx('bark');
-  log(job.reason === 'body' ? 'Ein Spürhund ist eingetroffen und nimmt die Witterung auf!' : 'Der Hütehund ist da und schnüffelt herum!');
+  if (!d.hunt) { d.state = 'tidy'; d.path = []; }
+  log(!d.hunt ? 'Ein Hund kommt und schaut sich den Unfall an.' : job.reason === 'body' ? 'Ein Spürhund ist eingetroffen und nimmt die Witterung auf!' : 'Der Hütehund ist da und schnüffelt herum!');
 }
 function startSearch(d, at, noise) {
   d.state = 'search'; d.path = []; d.sniffObj = null; d.checked = new Set();
@@ -905,7 +914,7 @@ function startSearch(d, at, noise) {
   d.searchT = Math.max(d.searchT, 30); d.scentT = 7;
 }
 function startChase(d, msg) {
-  const p = G.p;
+  const p = G.p; d.hunt = true;
   if (p.hideIn) leaveHide();
   p.known = true; d.state = 'chase'; d.lost = 0; d.repath = 0; d.path = [];
   d.bubble = { c: '!', t: 2 }; Sound.sfx('bark'); log(msg);
@@ -937,11 +946,11 @@ function updDog(d, dt) {
   const visible = !p.hideIn;
   const seeP = visible && sees(d, p.x, p.y, 104, 1.2);
   const smell = visible && dist(d, p) < SMELL && los(d.x, d.y - 6, p.x, p.y - 6);
-  const hunting = d.state === 'search' || d.state === 'inv' || d.state === 'sniff';
+  const hunting = d.hunt && (d.state === 'search' || d.state === 'inv' || d.state === 'sniff');
   if (d.state !== 'chase' && d.state !== 'dig' && d.state !== 'leave') {
     if (seeP && (p.known || p.carry || (p.action && p.action.risky))) startChase(d, 'Der Spürhund hat dich erkannt! Lauf und versteck dich!');
     else if (smell && hunting) startChase(d, 'Der Spürhund hat deine Witterung in der Nase! Lauf!');
-    else if (seeP && d.state === 'search' && !d.eyed) { d.eyed = 4; d.center = { x: p.x, y: p.y }; d.bubble = { c: '?', t: 1.5 }; }
+    else if (seeP && hunting && d.state === 'search' && !d.eyed) { d.eyed = 4; d.center = { x: p.x, y: p.y }; d.bubble = { c: '?', t: 1.5 }; }
   }
   if (d.eyed) d.eyed = Math.max(0, d.eyed - dt);
   for (const b of G.bodies) if (!b.carried && !b.reported && sees(d, b.x, b.y, 104, 1.2)) b.reported = true;
@@ -964,7 +973,11 @@ function updDog(d, dt) {
     }
     case 'inv': {
       const b = d.tb;
-      if (!G.bodies.includes(b) || b.carried) { startSearch(d, b && b.carried ? p : (b || d), 3); break; }
+      if (!G.bodies.includes(b) || b.carried) {
+        if (b && b.carried) { d.hunt = true; startSearch(d, p, 3); }   // jemand schleppt die Leiche weg: verdächtig!
+        else if (d.hunt) startSearch(d, b || d, 3); else d.state = 'tidy';
+        break;
+      }
       if (!d.path.length && (d.repath -= dt) <= 0) { d.repath = 1; d.path = findPath(tileOf(d), tileOf(b)) || []; }
       if (d.path.length) follow(d, 62, dt);
       if (dist(d, b) < 16) { d.state = 'sniff'; d.timer = 1.6; d.path = []; d.bubble = { c: '?', t: 1.6 }; faceTo(d, b); }
@@ -973,6 +986,7 @@ function updDog(d, dt) {
     case 'sniff':
       if ((d.timer -= dt) <= 0) {
         if (G.bodies.includes(d.tb)) { G.bodies.splice(G.bodies.indexOf(d.tb), 1); G.cleaned++; }
+        if (!d.hunt) { d.state = 'tidy'; d.path = []; d.bubble = null; log('Der Hund schnüffelt am Opfer: ein tragischer Unfall. Er bringt es weg.'); break; }
         Sound.sfx('bark'); d.bubble = { c: '!', t: 1.2 };
         startSearch(d, p.hideIn ? (p.hidePos || p) : p, p.hideIn ? 6 : 4);
         log('Der Spürhund hat die Spur aufgenommen und sucht den Täter!');
@@ -1010,6 +1024,13 @@ function updDog(d, dt) {
           log('Der Spürhund hat eine versteckte Leiche gefunden und weggeschafft. Er sucht jetzt noch gründlicher.');
         }
       }
+      break;
+    }
+    case 'tidy': {
+      if (d.hunt) { startSearch(d, d, 4); break; }
+      const b = G.bodies.filter(b => b.reported && !b.carried).sort((a, b2) => dist(a, d) - dist(b2, d))[0];
+      if (b) { d.state = 'inv'; d.tb = b; d.path = []; break; }
+      d.state = 'leave'; d.path = findPath(tileOf(d), G.L.gate) || []; log('Der Hund trottet wieder davon.');
       break;
     }
     case 'leave': if (follow(d, 46, dt)) { d.gone = true; log('Der Spürhund ist wieder abgezogen.'); } break;

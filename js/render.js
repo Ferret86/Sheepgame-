@@ -214,7 +214,7 @@ function draw() {
     for (const s of G.sheep) if (s.alive && !s.hidden && !['panic', 'sleep', 'stall'].includes(s.state) && onScreen(s, 90))
       drawCone(s, rangeFor(s.x, s.y, VIEW), HALF, s.state === 'sus' || s.state === 'look' ? 'rgba(255,200,60,0.17)' : 'rgba(255,245,200,0.08)');
     for (const d of G.dogs) drawCone(d, rangeFor(d.x, d.y, 104), 1.2, d.state === 'chase' || d.state === 'dig' ? 'rgba(255,40,60,0.22)' : 'rgba(255,60,60,0.12)');
-    for (const d of G.dogs) if (d.state !== 'leave' && d.state !== 'chase') {   // Riechweite
+    for (const d of G.dogs) if (d.hunt && d.state !== 'leave' && d.state !== 'chase') {   // Riechweite
       ctx.strokeStyle = 'rgba(255,90,90,0.35)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.ellipse(d.x, d.y - 4, SMELL, SMELL * 0.8, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     }
   }
@@ -337,7 +337,8 @@ function hud() {
   const dg = $('h-dog'), ds = G.dogs.map(d => d.state);
   const n = G.dogs.length > 1 ? `${G.dogs.length} Hunde: ` : '';
   if (ds.includes('chase') || ds.includes('dig')) { dg.textContent = n + 'Jagt dich!'; dg.className = 'pill bad'; }
-  else if (ds.some(x => x !== 'leave')) { dg.textContent = n + (ds.includes('sniffSpot') ? 'Schnüffelt an Verstecken' : 'Sucht den Täter'); dg.className = 'pill warn'; }
+  else if (G.dogs.some(d => d.hunt && d.state !== 'leave')) { dg.textContent = n + (ds.includes('sniffSpot') ? 'Schnüffelt an Verstecken' : 'Sucht den Täter'); dg.className = 'pill warn'; }
+  else if (ds.some(x => x !== 'leave')) { dg.textContent = n + 'Räumt den Unfall auf'; dg.className = 'pill ok'; }
   else if (ds.length) { dg.textContent = 'Zieht ab'; dg.className = 'pill warn'; }
   else if (G.dogQ.length) { dg.textContent = 'Kommt gleich'; dg.className = 'pill warn'; }
   else { dg.textContent = 'Nicht da'; dg.className = 'pill ok'; }

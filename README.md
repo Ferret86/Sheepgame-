@@ -26,6 +26,7 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 - Wird eine Leiche gefunden (oder flieht ein Schaf), kommt ein Spürhund (höchstens zwei gleichzeitig). Er schnüffelt an der Leiche, nimmt die Witterung auf und sucht dich: Er läuft die Spur ab und beschnüffelt Verstecke in der Nähe. Auf etwa zweieinhalb Kacheln riecht er dich, wenn du nicht versteckt bist.
 - Verstecke für den Wolf: Schränke, Kisten, Klokabinen, Heuballen und Büsche (`E`). Versteckt bist du unsichtbar. Beschnüffelt der Hund dein Versteck, findet er dich vielleicht. Wer sich vor seinen Augen versteckt, wird sofort herausgezogen.
 - Versteckte Leichen kann der Spürhund ebenfalls aufstöbern.
+- Unfälle (Fallen) sind kein Mord: Dann schaut sich der Hund nur das Opfer an, bringt es weg und sucht nicht nach dir. Nur wenn er dich mit einer Leiche sieht oder du erkannt bist, wird er misstrauisch.
 - In der Kostümkiste wechselst du die Wolle und bist wieder unerkannt.
 - Fallen (Bowle, Lautsprecher, Heuboden, Grill, Bienen) gelten als Unfälle: niemand verdächtigt dich.
 - Gesehen werden beim Fallenstellen macht dich trotzdem verdächtig.
