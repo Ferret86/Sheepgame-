@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wolf im Schafspelz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: frech, nächtlich, ein bisschen makaber – wie ein Partyflyer an der Scheunentür.
+   IDEA: ein Arcade-Gehäuse aus Scheunenholz, in dem die Party läuft.
+   PICTURE: das Spielfeld selbst, groß und zuerst.
+   COLOUR and TYPE: Nachtviolett, Disco-Pink als Akzent, Heugelb als Stütze; Pixelify Sans + Rubik.
+   LAYOUT: Titel klein oben, Spiel darunter, HUD als Leiste, Hilfe unten. */
+:root{--bg:#160f1f;--panel:#231830;--panel2:#2e2140;--ink:#f3ead8;--dim:#b3a6bf;--pink:#ff4f8b;--hay:#f2c14e;--ok:#5dd39e;--bad:#ff4d5e;--wood:#5a3524;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 500px at 50% -10%,#3a1f4a 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,12px) 48px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
+h1{font:700 clamp(26px,4vw,40px)/1.05 'Pixelify Sans',monospace;margin:0;color:var(--hay);text-shadow:3px 3px 0 #5e1a15}
+header p{margin:0;color:var(--dim)}
+.cab{background:linear-gradient(#6b3f2a,#4a2a1c);border:3px solid #2a170f;border-radius:14px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 2px 0 #8a5a3c}
+.hud{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:4px 6px 10px;font-size:14px;color:#f6e6cf}
+.hud b{font:700 16px 'Pixelify Sans',monospace;color:var(--hay)}
+.hud .grow{flex:1}
+.hud span.l{color:#d9c0a6;margin-right:4px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:13px}
+.pill.ok{background:#1d4a39;color:#8ff0c2}.pill.warn{background:#5a4512;color:#ffd97a}.pill.bad{background:#6a1622;color:#ffb3bc;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.6}}
+.screen{position:relative;aspect-ratio:384/224;background:#000;border-radius:6px;overflow:hidden;border:3px solid #1a0f0a}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(14,8,22,.72);padding:12px;overflow:auto}
+#overlay[hidden]{display:none}
+.card{background:var(--panel);border:2px solid #4a3560;border-radius:12px;padding:clamp(14px,2.4vw,26px);max-width:560px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.card h2{font:700 clamp(26px,4vw,40px)/1.05 'Pixelify Sans',monospace;margin:2px 0 10px;color:var(--ink);text-wrap:balance}
+.card.title h2{color:var(--hay);font-size:clamp(30px,5vw,48px)}
+.card p{margin:0 0 10px}.card ul{margin:0 0 10px;padding-left:20px;color:var(--dim)}.card li{margin:3px 0}
+.kicker{color:var(--pink);font-weight:700;font-size:14px}
+.small{font-size:13px;color:var(--dim)}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin-top:14px}
+.lvl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--panel2);border:2px solid #4a3560;color:var(--ink);padding:10px 12px;border-radius:10px;min-height:64px}
+.lvl b{font:700 18px 'Pixelify Sans',monospace;color:var(--hay)}.lvl span{font-size:13px;color:var(--dim)}
+.lvl:not(:disabled):hover{border-color:var(--pink)}
+.lvl:disabled{opacity:.55;cursor:not-allowed}
+.lvl.soon{border-style:dashed;opacity:.6}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:inherit;cursor:pointer;min-height:44px}
+.row button{background:var(--pink);color:#1a0b14;border:0;border-radius:10px;padding:8px 18px;font-weight:700}
+.row button.ghost{background:transparent;color:var(--ink);border:2px solid #5a4470}
+button:focus-visible{outline:3px solid var(--hay);outline-offset:2px}
+.stars{font-size:30px;color:var(--hay);margin:0 0 6px;letter-spacing:4px}.stars span{color:#4a3560}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:10px 0 0}
+.stats div{background:var(--panel2);border-radius:8px;padding:6px 10px}
+.stats dt{font-size:13px;color:var(--dim)}.stats dd{margin:0;font:700 22px 'Pixelify Sans',monospace}
+.below{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:start;padding:10px 6px 2px;color:#f6e6cf;font-size:14px}
+#hint{min-height:22px}#hint .dim{color:#d9c0a6}
+kbd{display:inline-block;background:#2a170f;border:1px solid #8a5a3c;border-bottom-width:3px;border-radius:5px;padding:0 6px;font:700 13px 'Pixelify Sans',monospace;color:var(--hay)}
+#log{list-style:none;margin:4px 0 0;padding:0;font-size:13px;color:#f1dcc2;grid-column:1/-1;min-height:3.4em}
+.tools{display:flex;gap:6px}
+.tools button{background:#2a170f;color:#f1dcc2;border:1px solid #8a5a3c;border-radius:8px;padding:4px 10px;font-size:13px}
+#touch{display:none}
+@media (pointer:coarse){
+  #touch{display:flex;justify-content:space-between;align-items:center;padding:12px 4px 0;user-select:none;-webkit-user-select:none}
+  #stick{width:110px;height:110px;border-radius:50%;background:#2a170f;border:2px solid #8a5a3c;position:relative;touch-action:none}
+  #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--hay)}
+  .tbtns{display:flex;gap:12px}
+  .tbtns button{width:76px;height:76px;border-radius:50%;border:0;font-weight:700;touch-action:none}
+  #t-bite{background:var(--pink);color:#1a0b14}#t-act{background:var(--hay);color:#2a170f}
+}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:22px}
+.help section{background:var(--panel);border-radius:12px;padding:14px 18px}
+.help h3{font:700 20px 'Pixelify Sans',monospace;margin:0 0 6px;color:var(--hay)}
+.help ul{margin:0;padding-left:18px;color:var(--dim)}.help li{margin:4px 0}
+.help li b{color:var(--ink);font-weight:500}
+@media (max-width:600px){.below{grid-template-columns:1fr}.hud{font-size:13px;gap:4px 12px}}
+@media (prefers-reduced-motion:reduce){.pill.bad{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Wolf im Schafspelz</h1>
+    <p>Die Herde feiert. Du feierst mit, auf deine Art.</p>
+  </header>
+
+  <div class="cab">
+    <div class="hud" aria-live="polite">
+      <b id="h-level">–</b>
+      <span><span class="l">Schafe</span><strong id="h-sheep">–</strong></span>
+      <span><span class="l">Entkommen</span><strong id="h-esc">–</strong></span>
+      <span><span class="l">Status</span><span id="h-status" class="pill ok">Unerkannt</span></span>
+      <span><span class="l">Hütehund</span><span id="h-dog" class="pill ok">Nicht da</span></span>
+      <span class="grow"></span>
+      <span id="h-time">0:00</span>
+    </div>
+    <div class="screen">
+      <canvas id="game" width="384" height="224" aria-label="Spielfeld"></canvas>
+      <div id="overlay" hidden></div>
+    </div>
+    <div class="below">
+      <div id="hint"></div>
+      <div class="tools"><button id="cones" type="button">Sichtkegel (V)</button><button id="mute" type="button">Ton an</button></div>
+      <ul id="log"></ul>
+    </div>
+    <div id="touch">
+      <div id="stick"><div id="knob"></div></div>
+      <div class="tbtns"><button id="t-act" type="button">Aktion</button><button id="t-bite" type="button">Beißen</button></div>
+    </div>
+  </div>
+
+  <div class="help">
+    <section>
+      <h3>Steuerung</h3>
+      <ul>
+        <li><b><kbd>WASD</kbd> oder Pfeiltasten</b> laufen</li>
+        <li><b><kbd>Leertaste</kbd></b> beißen (ganz nah ran)</li>
+        <li><b><kbd>E</kbd></b> Leiche tragen, ablegen, verstecken, Fallen stellen, Verkleidung wechseln</li>
+        <li><b><kbd>V</kbd></b> Sichtkegel ein/aus · <b><kbd>M</kbd></b> Ton · <b><kbd>P</kbd></b> Pause</li>
+      </ul>
+    </section>
+    <section>
+      <h3>So läuft's</h3>
+      <ul>
+        <li><b>Sieht ein Schaf eine Leiche</b> oder deinen Biss, rennt es kreischend zum Tor.</li>
+        <li><b>Erreicht es das Tor,</b> kommt der Hütehund. Zu viele Flüchtlinge, und das Fest ist verloren.</li>
+        <li><b>Bist du erkannt,</b> jagt dich der Hund. Neue Wolle aus der Kostümkiste macht dich wieder unauffällig.</li>
+        <li><b>Fallen sind Unfälle:</b> Wer Opfer findet, flieht trotzdem, aber niemand verdächtigt dich.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+<script src="js/levels.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
