@@ -101,8 +101,10 @@ function drawPlaying(s) {
     case 'swing': view = 'front'; legs = 'sit'; arms = 'up'; dx = swingOff(o, t); dy = -1; break;
     case 'bat': arms = Math.floor(t * 1.6 + (sp.dir === 0 ? 0 : 0.5)) % 2 ? 'up' : 'fwd'; break;
     case 'fish': arms = 'fwd'; break;
+    case 'type': view = 'back'; legs = 'sit'; arms = Math.floor(t * 6 + s.id) % 2 ? 'fwd' : 'down'; break;
+    case 'draw': view = 'back'; arms = Math.floor(t * 1.5 + s.id) % 2 ? 'up' : 'fwd'; break;
   }
-  if (P.pose !== 'swing' && P.pose !== 'piano') shadow(s.x + dx, s.y, 12);
+  if (P.pose !== 'swing' && P.pose !== 'piano' && P.pose !== 'type') shadow(s.x + dx, s.y, 12);
   drawFigure('sheep', s.variant, s, view, legs, arms, s.acc, dx, dy);
   if (P.pose === 'fish') {
     const h = view === 'back' ? { x: s.x + 4, y: s.y - 12 } : hand(s, view), cx = Math.cos(sp.dir), cy = Math.sin(sp.dir);
@@ -303,7 +305,7 @@ const $ = id => document.getElementById(id);
 const overlay = $('overlay');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DOING = {
-  dance: 'tanzt', chat: 'quatscht', sit: 'ruht sich aus', drink: 'holt sich Bowle', eat: 'isst etwas', sink: 'wäscht sich die Hände',
+  dance: 'tanzt', chat: 'quatscht', sit: 'ruht sich aus', drink: 'holt sich was zu trinken', eat: 'isst etwas', sink: 'wäscht sich die Hände',
   air: 'schnappt frische Luft', wander: 'schlendert herum', wild: 'pinkelt hinter den Busch', toilet: 'muss aufs Klo',
   stall: 'sitzt auf dem Klo', queue: 'steht in der Klo-Schlange', wait: 'wartet auf Bedienung', sleep: 'schläft seinen Rausch aus',
   look: 'schaut sich um', sus: 'beobachtet dich', panic: 'flieht!', pick: 'überlegt, was als Nächstes kommt',

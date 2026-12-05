@@ -17,8 +17,8 @@ def ellipse(g, cx, cy, rx, ry, ch):
 def put(g, pts, ch):
     for x, y in pts: g[y][x] = ch
 
-WALKABLE = set('.bchd,p=D')
-WALL_MOUNT = {'switch', 'shelf', 'mirror', 'fireplace', 'poster', 'books', 'window', 'dart'}
+WALKABLE = set('.bchd,p=Dol')
+WALL_MOUNT = {'switch', 'shelf', 'mirror', 'fireplace', 'poster', 'books', 'window', 'dart', 'whiteboard'}
 
 def check(name, g, objs, extra):
     errs = []
@@ -165,6 +165,84 @@ L2 = dict(
 check('L2', g, L2_objs, L2)
 L2['map'] = [''.join(r) for r in g]; L2['objects'] = L2_objs
 
+# ---------------- Level 3: Büro-Weihnachtsfeier ----------------
+# Kacheln extra: o Büroteppich  l Terrassenplatten  r Geländer  G Glaswand  = Aufzug (Ausgang)
+g = grid(50, 34, '#')
+rect(g, 1, 1, 8, 7, 'o')          # Empfang mit Aufzug
+rect(g, 10, 1, 24, 11, 'o')       # Großraumbüro
+rect(g, 35, 1, 14, 7, 'o')        # Besprechungsraum (Glaswand)
+rect(g, 35, 9, 14, 7, 'c')        # Chefbüro
+rect(g, 35, 17, 14, 10, 'b')      # Teeküche
+rect(g, 1, 9, 8, 7, 'b')          # WC
+rect(g, 1, 17, 8, 4, 'o')         # Serverraum
+rect(g, 1, 22, 8, 5, 'o')         # Lager / Kopierraum
+rect(g, 10, 13, 24, 14, 'o')      # Kantine / Eventfläche
+rect(g, 13, 16, 8, 5, 'd')        # Tanzfläche
+rect(g, 1, 28, 48, 5, 'l')        # Dachterrasse
+rect(g, 0, 33, 50, 1, 'r'); rect(g, 0, 28, 1, 5, 'r'); rect(g, 49, 28, 1, 5, 'r')
+rect(g, 34, 1, 1, 7, 'G')
+put(g, [(4, 0), (5, 0)], '=')
+put(g, [(9, 4), (9, 13), (9, 18), (9, 24), (15, 12), (16, 12), (27, 12), (28, 12), (34, 4), (34, 12), (34, 21),
+        (20, 27), (21, 27), (41, 27)], 'D')
+put(g, [(12, 0), (16, 0), (20, 0), (24, 0), (28, 0), (32, 0), (38, 0), (45, 0),
+        (13, 27), (17, 27), (25, 27), (30, 27), (37, 27), (45, 27)], 'W')
+
+L3_objs = [
+    # Empfang
+    dict(type='desk', x=2, y=3, w=3), dict(type='plant', x=1, y=1), dict(type='plant', x=8, y=1),
+    dict(type='sofa', x=6, y=7, w=2, face='up'), dict(type='coatrack', x=1, y=7),
+    # Großraumbüro
+    dict(type='desk', x=11, y=3, w=2), dict(type='desk', x=14, y=3, w=2), dict(type='desk', x=17, y=3, w=2),
+    dict(type='desk', x=24, y=3, w=2), dict(type='desk', x=27, y=3, w=2), dict(type='desk', x=30, y=3, w=2),
+    dict(type='desk', x=11, y=7, w=2), dict(type='desk', x=14, y=7, w=2), dict(type='desk', x=17, y=7, w=2),
+    dict(type='desk', x=24, y=7, w=2), dict(type='desk', x=27, y=7, w=2), dict(type='desk', x=30, y=7, w=2),
+    dict(type='copier', x=21, y=1), dict(type='cooler', x=23, y=1), dict(type='plant', x=10, y=1), dict(type='plant', x=33, y=1),
+    dict(type='plant', x=33, y=11), dict(type='bin', x=10, y=11), dict(type='poster', x=14, y=0), dict(type='poster', x=30, y=0),
+    # Besprechungsraum
+    dict(type='mtable', x=39, y=3, w=5, h=2), dict(type='whiteboard', x=41, y=0), dict(type='plant', x=48, y=1), dict(type='plant', x=35, y=7),
+    # Chefbüro
+    dict(type='desk', x=43, y=10, w=3, boss=True), dict(type='books', x=37, y=8), dict(type='books', x=38, y=8),
+    dict(type='sofa', x=37, y=14, w=3, face='up'), dict(type='plant', x=48, y=9), dict(type='plant', x=48, y=15),
+    dict(type='wardrobe', x=36, y=9), dict(type='rug', x=41, y=13),
+    # Teeküche
+    dict(type='fridge', x=36, y=17), dict(type='kcounter', x=37, y=17, w=3), dict(type='coffee', x=40, y=17),
+    dict(type='vending', x=42, y=17), dict(type='table', x=39, y=21, w=2), dict(type='table', x=44, y=24), dict(type='cooler', x=46, y=17), dict(type='plant', x=48, y=17), dict(type='plant', x=35, y=26), dict(type='bin', x=48, y=26),
+    # WC
+    dict(type='stall', x=2, y=9), dict(type='stall', x=3, y=9), dict(type='stall', x=4, y=9),
+    dict(type='sink', x=6, y=9), dict(type='sink', x=7, y=9), dict(type='mirror', x=6, y=8), dict(type='mirror', x=7, y=8), dict(type='bin', x=8, y=15),
+    # Serverraum & Lager
+    dict(type='server', x=2, y=17), dict(type='server', x=3, y=17), dict(type='server', x=4, y=17), dict(type='wardrobe', x=1, y=20, skin='locker'),
+    dict(type='crate', x=1, y=22, skin='box'), dict(type='crate', x=2, y=22, skin='box'), dict(type='crate', x=1, y=26, skin='box'),
+    dict(type='crate', x=5, y=22, skin='box'), dict(type='copier', x=7, y=22), dict(type='switch', x=0, y=24), dict(type='chest', x=4, y=26),
+    # Kantine / Party
+    dict(type='dj', x=15, y=14, w=2), dict(type='speaker', x=12, y=14), dict(type='speaker', x=20, y=14), dict(type='disco', x=16, y=18),
+    dict(type='bar', x=25, y=15, w=5), dict(type='xtree', x=32, y=18), dict(type='pingpong', x=28, y=22, w=2),
+    dict(type='buffet', x=11, y=24, w=3), dict(type='punch', x=15, y=24), dict(type='table', x=23, y=19), dict(type='table', x=19, y=24),
+    dict(type='sofa', x=31, y=25, w=2, face='up'), dict(type='plant', x=33, y=13), dict(type='plant', x=10, y=26), dict(type='bin', x=33, y=26),
+    # Dachterrasse
+    dict(type='heater', x=5, y=29), dict(type='heater', x=34, y=29), dict(type='bench', x=8, y=31, w=3, face='up'),
+    dict(type='bench', x=28, y=31, w=3, face='up'), dict(type='plant', x=1, y=28), dict(type='plant', x=48, y=28), dict(type='plant', x=16, y=28),
+    dict(type='bush', x=12, y=32), dict(type='bush', x=40, y=32), dict(type='bush', x=46, y=31),
+    dict(type='lamp', x=11, y=28), dict(type='lamp', x=30, y=28), dict(type='lamp', x=44, y=29),
+]
+L3 = dict(
+    name='Büro-Weihnachtsfeier', sub='Freitagabend im 7. Stock der Wollmann AG', night=True, theme='office',
+    desc='Die Wollmann AG feiert Weihnachten: Die Schreibtische sind verlassen, in der Kantine legt DJ Wollmaus auf, und auf der Dachterrasse wärmt man sich am Heizpilz. Der einzige Weg nach draußen ist der Aufzug.',
+    tips=['Der Serverraum ist ein Stromkasten: Ein Kurzschluss trifft jeden in der Nähe und legt das Licht auf der ganzen Etage lahm.',
+          'Wasserspender und Kaffeemaschine lassen sich vergiften, der Snackautomat lässt sich ankippen.',
+          'Unter Schreibtischen, in Kartons und im Putzschrank kannst du dich verstecken.',
+          'Wer flieht, rennt zum Aufzug im Empfang.'],
+    music=True, bpm=118, sheep=24, maxEscape=3, start=[6, 4], gate=[4, 0],
+    garlands=[[10, 13, 33, 13], [10, 1, 33, 1], [1, 28, 48, 28]],
+    chat=[[2, 5], [3, 6], [6, 2], [7, 3], [20, 5], [21, 6], [22, 9], [21, 10], [12, 10], [32, 5],
+          [37, 3], [37, 4], [45, 3], [46, 4], [40, 13], [42, 14], [38, 23], [39, 23], [43, 24], [45, 24], [44, 25],
+          [23, 23], [24, 24], [11, 15], [11, 16], [30, 19], [31, 20], [22, 26], [27, 25],
+          [23, 30], [24, 30], [38, 30], [39, 29], [17, 31], [18, 30], [3, 31], [44, 32]],
+    queue=[[2, 12], [3, 13], [4, 13], [5, 12]],
+)
+check('L3', g, L3_objs, L3)
+L3['map'] = [''.join(r) for r in g]; L3['objects'] = L3_objs
+
 def js(level):
     out = ['  {']
     for k, v in level.items():
@@ -186,7 +264,8 @@ with open(os.path.join(here, '..', 'js', 'levels.js'), 'w') as f:
     f.write("""// Automatisch erzeugt von tools/build_levels.py – dort bearbeiten.
 // Kacheln (16px): # Wand  W Fenster  D Tür  . Holz  b Fliesen  c Teppich  h Heuboden  d Tanzfläche
 //                 , Gras  p Weg  f Zaun  T Baum  ~ Wasser  = Tor (Ausgang)
+//                 o Büroteppich  l Terrasse  r Geländer  G Glaswand
 const T = 16;
 const LEVELS = [
-""" + '\n'.join(js(l) for l in (L1, L2)) + '\n];\n')
-print('ok', len(L1['map'][0]), 'x', len(L1['map']), '/', len(L2['map'][0]), 'x', len(L2['map']))
+""" + '\n'.join(js(l) for l in (L1, L2, L3)) + '\n];\n')
+print('ok', [f"{len(l['map'][0])}x{len(l['map'])}" for l in (L1, L2, L3)])

@@ -32,6 +32,12 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 - Gesehen werden beim Fallenstellen macht dich trotzdem verdächtig.
 - Zu viele Flüchtlinge (siehe Level), und das Fest ist verloren.
 
+## Feste
+
+1. **Scheunenparty**: Nacht in der alten Scheune mit Halle, Bar, Lounge, Heulager, WC und Küche.
+2. **Grillfest am Teich**: Sonntagnachmittag auf der Weide mit Bühne, Limo-Stand, Toilettenwagen und Steg.
+3. **Büro-Weihnachtsfeier**: 7. Stock der Wollmann AG mit Empfang und Aufzug (einziger Ausgang), Großraumbüro, Besprechungsraum hinter Glas, Chefbüro, Teeküche, WC, Serverraum, Lager, Kantine mit Tanzfläche und Dachterrasse. Fallen: Server kurzschließen (Stromausfall auf der Etage), Kopierer überhitzen, Heizpilz, Wasserspender und Kaffee vergiften, Snackautomat ankippen. Verstecke: unter Schreibtischen, in Kartons und im Putzschrank.
+
 ## Das Leben der Schafe
 
 - Jedes Schaf hat Bedürfnisse (Blase, Durst, Hunger, Gesellschaft, Spaß, Müdigkeit) und einen Charakter (Partylöwe, Plaudertasche, Vielfraß, Schluckspecht, Mauerblümchen, Frischluftfan).

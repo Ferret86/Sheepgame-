@@ -8,7 +8,7 @@ const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 const [miniBg, mbctx] = mkC();
 const cam = { x: 0, y: 0 };
 
-const SOLID_T = new Set(['#', 'W', 'f', 'T', '~']);
+const SOLID_T = new Set(['#', 'W', 'f', 'T', '~', 'r', 'G']);
 const BLOCK_T = new Set(['#', 'T']);              // Fenster und Zäune lassen Blicke durch
 const NAMES = ['Dolly', 'Flocke', 'Wolle', 'Lämmi', 'Bärbel', 'Knut', 'Molly', 'Heidi', 'Mähx', 'Rosi', 'Bruno', 'Locke',
   'Krause', 'Polly', 'Fritzi', 'Schnucki', 'Wilma', 'Otto', 'Tilda', 'Bömmel', 'Erna', 'Kalle', 'Mimi', 'Gustav', 'Lotte', 'Paul', 'Frieda', 'Hugo'];
@@ -39,6 +39,15 @@ const OBJ = {
   blanket: { walk: 1 },
   swing: { walk: 1, trap: 'saw', label: 'Schaukelseil ansägen', time: 1.2 },
   jetty: { walk: 1, trap: 'saw', label: 'Steg ansägen', time: 1.2 },
+  // Büro
+  desk: { solid: 1, pHide: 'Unter den Schreibtisch kriechen', find: 0.5 },
+  copier: { solid: 1, trap: 'explode', label: 'Kopierer überhitzen', time: 1.0, fuse: 4, radius: 36 },
+  cooler: { solid: 1, trap: 'poison', label: 'Wasserspender vergiften', time: 1.1 },
+  coffee: { solid: 1, trap: 'poison', label: 'Kaffee vergiften', time: 1.1 },
+  vending: { solid: 1, trap: 'saw', label: 'Snackautomat ankippen', time: 1.2 },
+  server: { solid: 1, trap: 'shock', label: 'Server kurzschließen', time: 1.0, fuse: 2.5, radius: 34 },
+  heater: { solid: 1, trap: 'explode', label: 'Heizpilz aufdrehen', time: 1.0, fuse: 3.5, radius: 40 },
+  pingpong: { solid: 1 }, mtable: { solid: 1 }, xtree: { solid: 1 }, whiteboard: { wall: 1 },
   // Verstecke für den Wolf
   wardrobe: { solid: 1, pHide: 'Im Schrank verstecken', find: 0.55 },
   crate: { solid: 1, pHide: 'In die Kiste steigen', find: 0.55 },
@@ -56,6 +65,9 @@ const PLAY = {
   jetty:   { pose: 'fish',  icon: 'dots',  doing: 'angelt',                   aff: ['fresh', 'shy'] },
   shoe:    { pose: 'throw', icon: '!',     doing: 'wirft Hufeisen',           aff: ['fresh', 'drink'] },
   net:     { pose: 'bat',   icon: 'smile', doing: 'spielt Federball',         aff: ['fresh', 'party'], team: 1 },
+  desk:    { pose: 'type',  icon: 'dots',  doing: 'tippt noch schnell eine Mail', aff: ['shy', 'food'], sit: 1 },
+  whiteboard: { pose: 'draw', icon: '!',   doing: 'erklärt etwas am Whiteboard', aff: ['talk', 'party'] },
+  pingpong: { pose: 'bat',  icon: 'smile', doing: 'spielt Tischtennis',       aff: ['party', 'fresh'], team: 1 },
   blanket: { pose: 'lie',   icon: 'sun',   doing: 'sonnt sich',               aff: ['shy', 'food', 'fresh'], rest: 1 },
 };
 function objDefaults(o) {
@@ -89,7 +101,7 @@ const tileAt = (x, y) => (x < 0 || y < 0 || x >= G.cols || y >= G.rows) ? '#' : 
 const solidTile = (x, y) => (x < 0 || y < 0 || x >= G.cols || y >= G.rows) ? true : G.solid[y][x];
 const solidPx = (x, y) => solidTile(Math.floor(x / T), Math.floor(y / T));
 const tileOf = e => [Math.floor(e.x / T), Math.floor((e.y - 2) / T)];
-const isIndoor = (tx, ty) => FLOOR_IN.has(tileAt(tx, ty)) || (tileAt(tx, ty) === 'D' && G.doorIn[ty * G.cols + tx] === 1);
+const isIndoor = (tx, ty) => FLOOR_IN.has(tileAt(tx, ty)) || (tileAt(tx, ty) === '=' && G.L.theme === 'office') || (tileAt(tx, ty) === 'D' && G.doorIn[ty * G.cols + tx] === 1);
 
 function findPath(a, b) {
   const [sx, sy] = a, [tx, ty] = b, C = G.cols, R = G.rows;
@@ -205,7 +217,12 @@ function buildSpots() {
           if (free(o.x + dx, o.y + 1)) add(o.x + dx, o.y + 1, 'sit', { obj: o, approach: [o.x + dx, o.y + 1], view: 'back', seatY: (o.y + 1) * T + 9 });
         }
         break;
-      case 'table': addAround(o, 'chat'); break;
+      case 'table': case 'mtable': case 'xtree': case 'heater': addAround(o, 'chat'); break;
+      case 'cooler': case 'coffee': if (free(...below())) add(...below(), 'drink', { obj: o, dir: DIRS.up }); break;
+      case 'vending': if (free(...below())) add(...below(), 'eat', { obj: o, dir: DIRS.up }); break;
+      case 'desk': add(o.x + (o.w > 2 ? 1 : 0), o.y + 1, 'play', { obj: o, dir: DIRS.up }); break;
+      case 'whiteboard': add(o.x, o.y + 1, 'play', { obj: o, dir: DIRS.up }); break;
+      case 'pingpong': add(o.x - 1, o.y, 'play', { obj: o, dir: DIRS.right }); add(o.x + o.w, o.y, 'play', { obj: o, dir: DIRS.left }); break;
       case 'bonfire': addAround(o, 'chat', { roast: o }); break;
       case 'dart': add(o.x, o.y + 3, 'play', { obj: o, dir: DIRS.up, target: { x: o.x * T + 8, y: o.y * T + 8 } }); break;
       case 'kicker': add(o.x - 1, o.y, 'play', { obj: o, dir: DIRS.right }); add(o.x + o.w, o.y, 'play', { obj: o, dir: DIRS.left }); break;
@@ -228,7 +245,7 @@ function buildSpots() {
   G.outdoor = []; G.wild = [];
   for (let y = 0; y < G.rows; y++) for (let x = 0; x < G.cols; x++) {
     const c = G.map[y][x];
-    if ((c === ',' || c === 'p') && !G.solid[y][x]) {
+    if ((c === ',' || c === 'p' || c === 'l') && !G.solid[y][x]) {
       G.outdoor.push([x, y]);
       if ([[0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'T') || G.objs.some(o => o.type === 'bush' && Math.abs(o.x - x) + Math.abs(o.y - y) === 1)) G.wild.push([x, y]);
     }
@@ -246,6 +263,8 @@ function computeLight() {
     if (o.type === 'bonfire') G.lights.push({ x: cx, y: cy, r: 68, col: [255, 160, 80], out: true });
     if (o.type === 'fireplace') G.lights.push({ x: cx, y: cy + 14, r: 48, col: [255, 160, 80], inDark: true });
     if (o.type === 'loo') G.lights.push({ x: cx, y: cy - 6, r: 24, col: [255, 220, 150], out: true });
+    if (o.type === 'heater') G.lights.push({ x: cx, y: cy - 10, r: 52, col: [255, 150, 70], out: true });
+    if (o.type === 'xtree') G.lights.push({ x: cx, y: cy - 8, r: 34, col: [255, 220, 120] });
   }
   G.map.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'W' && !FLOOR_IN.has((G.map[y + 1] || '')[x])) G.lights.push({ x: x * T + 8, y: (y + 1) * T + 6, r: 32, col: [255, 210, 130], out: true }); }));
   for (const [x1, y1, x2, y2] of G.L.garlands || []) for (let f = 0; f <= 1; f += 0.25) G.lights.push({ x: (x1 + (x2 - x1) * f) * T + 8, y: (y1 + (y2 - y1) * f) * T + 10, r: 28, col: [255, 200, 220], out: true });
@@ -279,7 +298,7 @@ function computeLight() {
   }
 }
 function renderMiniBg() {
-  const MC = { '#': '#5e1a15', 'W': '#8a3a2a', '.': '#94603a', 'b': '#c9d6e3', 'c': '#7a2238', 'h': '#c99a35', 'd': '#a46bff', ',': '#4c8a3c', 'f': '#6b4f30', 'T': '#24522a', '~': '#3a7bd5', 'p': '#b8956a', '=': '#f2c94c', 'D': '#d6a64a' };
+  const MC = { '#': '#5e1a15', 'W': '#8a3a2a', '.': '#94603a', 'b': '#c9d6e3', 'c': '#7a2238', 'h': '#c99a35', 'd': '#a46bff', ',': '#4c8a3c', 'f': '#6b4f30', 'T': '#24522a', '~': '#3a7bd5', 'p': '#b8956a', '=': '#f2c94c', 'D': '#d6a64a', 'o': '#5a6574', 'l': '#8e8a84', 'r': '#b8bec8', 'G': '#9fd0f0' };
   for (let y = 0; y < G.rows; y++) for (let x = 0; x < G.cols; x++) {
     const ch = G.map[y][x];
     mbctx.fillStyle = G.solid[y][x] && !SOLID_T.has(ch) ? '#2a1a10' : (MC[ch] || '#4c8a3c');
@@ -472,7 +491,7 @@ function arrive(s) {
   }
   if (then === 'air' || then === 'wander') { s.state = 'act'; s.task = then; s.timer = then === 'air' ? rnd(5, 10) : rnd(2, 5); return; }
   const sp = s.spot; if (!sp) { s.state = 'pick'; s.timer = 0.5; return; }
-  s.state = 'act';
+  s.state = 'act'; s.sawT = 0;
   if (sp.dir !== undefined) { s.dir = sp.dir; setFace(s); }
   if (sp.look) faceTo(s, sp.look);
   switch (sp.kind) {
@@ -546,10 +565,11 @@ function updSheep(s, dt) {
         }
       }
       if ((k === 'air' || k === 'wander') && Math.random() < dt * 0.5) { s.dir += rnd(-1.5, 1.5); setFace(s); }
+      if (rigStep(s, dt)) return;
       if (k === 'play' && playStep(s, dt)) return;
       if (k === 'drink' && !s.drank && s.timer < 1.8) {
         s.drank = true; const o = s.spot.obj;
-        if (o.poisoned) { o.poisoned = false; log(`${s.name} hat von der vergifteten Bowle getrunken.`); kill(s, { accident: true }); return; }
+        if (o.poisoned) { o.poisoned = false; log(`${s.name} hat ${{ cooler: "vom vergifteten Wasser", coffee: "den vergifteten Kaffee" }[o.type] || "von der vergifteten Bowle"} getrunken.`); kill(s, { accident: true }); return; }
         s.needs.th = 0; s.needs.bl += 0.25; s.drinks++; s.item = 'cup'; s.itemT = 12;
       }
       if (s.timer <= 0) {
@@ -599,14 +619,18 @@ function playStep(s, dt) {
   if (Math.random() < dt * 0.1) think(s, P.icon, 1.2);
   if (o.type === 'shoe' && s.playT % 2.2 < dt) o.stuck = (o.stuck || 0) + 1;
   if (o.type === 'jetty' && Math.random() < dt * 0.025) { think(s, '!', 1.2); for (let k = 0; k < 6; k++) part(s.x + s.face * 14, s.y - 4, '#9cc6f5', 30, 0.5); }
-  if (o.sawed && !o.broken && (s.sawT += dt) > 2.5) {
-    o.broken = true; o.sawed = false;
-    if (o.type === 'swing') { log(`Das Seil reißt! ${s.name} fliegt in hohem Bogen von der Schaukel.`); s.x += s.face * 10; Sound.sfx('thud'); }
-    else { log(`Der Steg bricht ein. ${s.name} versinkt im Teich.`); for (let k = 0; k < 20; k++) part(s.x, s.y - 4, pick(['#9cc6f5', '#ffffff', '#3a7bd5']), 50, 0.7); Sound.sfx('thud'); }
-    kill(s, { accident: true });
-    return true;
-  }
   return false;
+}
+// Angesägt oder angekippt: Wer das Ding benutzt, verunglückt
+function rigStep(s, dt) {
+  const o = s.spot && s.spot.obj;
+  if (!o || !o.sawed || o.broken || (s.sawT += dt) <= 2.5) return false;
+  o.broken = true; o.sawed = false; Sound.sfx('thud');
+  if (o.type === 'swing') { log(`Das Seil reißt! ${s.name} fliegt in hohem Bogen von der Schaukel.`); s.x += s.face * 10; }
+  else if (o.type === 'vending') { log(`Der Snackautomat kippt um und begräbt ${s.name} unter sich.`); G.shake = 0.3; for (let k = 0; k < 20; k++) part(s.x, s.y - 8, pick(['#d63a3a', '#ffd84f', '#3f9a3a', '#ffffff']), 50, 0.7); }
+  else { log(`Der Steg bricht ein. ${s.name} versinkt im Teich.`); for (let k = 0; k < 20; k++) part(s.x, s.y - 4, pick(['#9cc6f5', '#ffffff', '#3a7bd5']), 50, 0.7); }
+  kill(s, { accident: true });
+  return true;
 }
 
 // Personal: DJ legt auf, Barkeeper und Grillmeister bedienen
@@ -821,16 +845,17 @@ function stallKill(o) {
 const center = o => ({ x: (o.x + o.w / 2) * T, y: (o.y + o.h / 2) * T + 4 });
 function trigger(o) {
   switch (o.trap) {
-    case 'explode': o.used = true; G.fuses.push({ o, t: o.fuse, kind: 'explode' }); log(o.type === 'grill' ? 'Es zischt am Grill …' : o.type === 'stove' ? 'Gas strömt aus dem Herd …' : 'Die Box fängt an zu brummen …'); break;
-    case 'poison': o.used = true; o.poisoned = true; Sound.sfx('poison'); log(`${o.type === 'punch' ? 'Die Bowle' : o.drink === 'lemon' ? 'Die Limo' : 'Das Getränk'} ist vergiftet. Prost!`); break;
+    case 'explode': o.used = true; G.fuses.push({ o, t: o.fuse, kind: 'explode' }); log({ grill: 'Es zischt am Grill …', stove: 'Gas strömt aus dem Herd …', copier: 'Der Kopierer rattert und läuft heiß …', heater: 'Gas strömt aus dem Heizpilz …' }[o.type] || 'Die Box fängt an zu brummen …'); break;
+    case 'shock': o.used = true; G.fuses.push({ o, t: o.fuse, kind: 'shock' }); Sound.sfx('click'); log('Es knistert im Serverschrank …'); break;
+    case 'poison': o.used = true; o.poisoned = true; Sound.sfx('poison'); log(`${{ punch: 'Die Bowle', cooler: 'Der Wasserspender', coffee: 'Der Kaffee' }[o.type] || (o.drink === 'lemon' ? 'Die Limo' : 'Das Getränk')} ist vergiftet. Prost!`); break;
     case 'loft': o.used = true; G.fuses.push({ o, t: 0.7, kind: 'loft' }); Sound.sfx('click'); log('Die Luke knarzt …'); break;
     case 'saw':
       o.used = true; o.sawed = true; Sound.sfx('click');
-      log(o.type === 'swing' ? 'Das Seil ist angesägt. Wer als Nächstes schaukelt, fliegt.' : 'Die Bretter sind angesägt. Petri Heil!');
+      log({ swing: 'Das Seil ist angesägt. Wer als Nächstes schaukelt, fliegt.', vending: 'Der Snackautomat wackelt bedenklich. Guten Appetit!' }[o.type] || 'Die Bretter sind angesägt. Petri Heil!');
       break;
     case 'bees': o.used = true; G.fuses.push({ o, t: 1.4, kind: 'bees' }); Sound.sfx('bees'); log('Bsss. Die Bienen sind schlecht gelaunt.'); break;
     case 'dark':
-      G.dark = 14; G.switchCd = 35; Sound.sfx('click'); log('Licht aus! In der Scheune sieht man kaum noch etwas.');
+      G.dark = 14; G.switchCd = 35; Sound.sfx('click'); log(G.L.theme === 'office' ? 'Sicherung raus! Auf der Etage sieht man kaum noch etwas.' : 'Licht aus! In der Scheune sieht man kaum noch etwas.');
       for (const s of G.sheep) if (s.alive && !s.hidden && isIndoor(...tileOf(s)) && Math.random() < 0.5) think(s, '!', 1.2);
       break;
   }
@@ -839,6 +864,7 @@ function updFuses(dt) {
   for (const f of G.fuses) {
     f.t -= dt; const c = center(f.o);
     if (f.kind === 'explode' && Math.random() < dt * 20) part(c.x + rnd(-4, 4), c.y - 12, pick(['#ffd84f', '#ff8a3d']), 30, 0.4);
+    if (f.kind === 'shock' && Math.random() < dt * 25) part(c.x + rnd(-5, 5), c.y - rnd(4, 16), pick(['#bfe8ff', '#ffffff', '#4fd8ff']), 40, 0.25);
     if (f.kind === 'bees') for (let k = 0; k < 2; k++) part(c.x + rnd(-6, 6), c.y + rnd(-4, 8), pick(['#111', '#ffd84f']), 25, 0.6);
     if (f.t > 0) continue;
     f.done = true;
@@ -857,6 +883,14 @@ function updFuses(dt) {
       for (const s of G.sheep) { if (!s.alive || s.hidden) continue; const [tx, ty] = tileOf(s); if (tx >= zx && tx < zx + zw && ty >= zy && ty < zy + zh) { kill(s, { accident: true }); n++; } }
       log(n ? `Heu-Lawine! ${n} Schaf${n > 1 ? 'e' : ''} begraben.` : 'Heu-Lawine … auf leeren Boden.');
       startle({ x: (zx + zw / 2) * T, y: (zy + zh / 2) * T }, 90);
+    } else if (f.kind === 'shock') {
+      f.o.broken = true; Sound.sfx('boom'); G.shake = 0.35;
+      for (let k = 0; k < 40; k++) part(c.x, c.y - 8, pick(['#bfe8ff', '#ffffff', '#4fd8ff', '#555']), 110, rnd(0.3, 0.8));
+      let n = 0;
+      for (const s of G.sheep) if (s.alive && !s.hidden && Math.hypot(s.x - c.x, s.y - 6 - c.y) < f.o.radius) { kill(s, { accident: true, burnt: true }); n++; }
+      G.dark = Math.max(G.dark, 20);
+      log((n ? `Kurzschluss! ${n} Schaf${n > 1 ? 'e' : ''} unter Strom. ` : 'Kurzschluss! ') + 'Stromausfall auf der ganzen Etage.');
+      startle(c, 100);
     } else if (f.kind === 'bees') {
       const r = f.o.radius; let n = 0;
       for (let k = 0; k < 40; k++) part(c.x + rnd(-r, r), c.y + rnd(-r, r), pick(['#111', '#ffd84f']), 40, 0.9);

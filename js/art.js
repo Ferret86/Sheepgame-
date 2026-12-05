@@ -8,8 +8,9 @@ function px(c, col, x, y, w = 1, h = 1) { c.fillStyle = col; c.fillRect(x, y, w,
 function disc(c, col, x, y, r) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
 function oval(c, col, x, y, rx, ry) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); }
 
-const INDOOR = new Set(['.', 'b', 'c', 'h', 'd', '#', 'W']);
-const FLOOR_IN = new Set(['.', 'b', 'c', 'h', 'd']);
+const INDOOR = new Set(['.', 'b', 'c', 'h', 'd', 'o', '#', 'W']);
+const FLOOR_IN = new Set(['.', 'b', 'c', 'h', 'd', 'o']);
+const OFFICE = () => G.L.theme === 'office';
 const isWallCh = ch => ch === '#' || ch === 'W';
 
 // ---------- Kacheln ----------
@@ -55,6 +56,23 @@ function floorTile(c, ch, X, Y, tx, ty) {
       if (!nb(1, 0)) { px(c, '#d6a64a', X + 13, Y, 1, 16); px(c, '#5c1729', X + 14, Y, 2, 16); }
       break;
     }
+    case 'o': {   // Büroteppich: Teppichfliesen mit feiner Struktur
+      const alt = (Math.floor(tx / 2) + Math.floor(ty / 2)) % 2;
+      px(c, alt ? '#55606e' : '#5a6574', X, Y, 16, 16);
+      for (let k = 0; k < 14; k++) px(c, k % 2 ? '#4c5664' : '#636f7e', X + Math.floor(hash(tx, ty, k) * 16), Y + Math.floor(hash(tx, ty, k + 30) * 16), 1, 1);
+      for (let k = 0; k < 16; k += 4) px(c, alt ? '#5f6b7a' : '#505b69', X + (alt ? k : 0), Y + (alt ? 0 : k), alt ? 2 : 16, alt ? 16 : 1);
+      if (tx % 2 === 0) px(c, '#4a5460', X, Y, 1, 16);
+      if (ty % 2 === 0) px(c, '#4a5460', X, Y, 16, 1);
+      break;
+    }
+    case 'l': {   // Terrassenplatten
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+        const tone = ['#8e8a84', '#97938c', '#86827c'][Math.floor(hash(tx * 2 + i, ty * 2 + j) * 3)];
+        px(c, tone, X + i * 8, Y + j * 8, 8, 8); px(c, '#a7a39b', X + i * 8, Y + j * 8, 8, 1); px(c, '#6f6c67', X + i * 8 + 7, Y + j * 8, 1, 8);
+      }
+      if (hash(tx, ty, 11) < 0.2) px(c, '#5e8a4a', X + Math.floor(hash(tx, ty, 12) * 14), Y + 7, 2, 1);   // Moos in der Fuge
+      break;
+    }
     case ',': default: grass(c, X, Y, tx, ty); break;
     case 'p': {
       px(c, '#b8956a', X, Y, 16, 16);
@@ -86,18 +104,21 @@ function grass(c, X, Y, tx, ty) {
 function wallTile(c, X, Y, tx, ty, ch) {
   const below = G.map[ty + 1] ? G.map[ty + 1][tx] : '#';
   const face = ty + 1 < G.rows && !isWallCh(below);
+  const off = OFFICE();
   if (!face) {
-    px(c, '#3b1c1a', X, Y, 16, 16);
-    px(c, '#4a2420', X + Math.floor(hash(tx, ty) * 12), Y + Math.floor(hash(tx, ty, 3) * 12), 4, 1);
-    px(c, '#2e1513', X, Y + 15, 16, 1);
+    px(c, off ? '#2c303a' : '#3b1c1a', X, Y, 16, 16);
+    px(c, off ? '#3a3f4b' : '#4a2420', X + Math.floor(hash(tx, ty) * 12), Y + Math.floor(hash(tx, ty, 3) * 12), 4, 1);
+    px(c, off ? '#20232b' : '#2e1513', X, Y + 15, 16, 1);
     // Kante zu Nachbarböden links/rechts
     if (FLOOR_IN.has((G.map[ty] || '')[tx - 1]) || (G.map[ty] || '')[tx - 1] === ',') px(c, '#5a2b25', X, Y, 1, 16);
     if (FLOOR_IN.has((G.map[ty] || '')[tx + 1]) || (G.map[ty] || '')[tx + 1] === ',') px(c, '#5a2b25', X + 15, Y, 1, 16);
     return;
   }
   // Dachkante
-  px(c, '#3b1c1a', X, Y, 16, 5); px(c, '#572a24', X, Y + 4, 16, 1);
-  const style = below === 'b' ? 'tile' : below === 'c' ? 'paper' : (below === ',' || below === 'p' || below === 'T' || below === 'f') ? 'out' : 'barn';
+  px(c, off ? '#2c303a' : '#3b1c1a', X, Y, 16, 5); px(c, off ? '#454b58' : '#572a24', X, Y + 4, 16, 1);
+  let style = below === 'b' ? 'tile' : below === 'c' ? 'paper' : (below === ',' || below === 'p' || below === 'T' || below === 'f') ? 'out' : 'barn';
+  if (below === 'o') style = 'office';
+  if (below === 'l') style = 'facade';
   const fy = Y + 5, fh = 11;
   if (style === 'tile') {
     px(c, '#dfe6ec', X, fy, 16, fh);
@@ -109,6 +130,14 @@ function wallTile(c, X, Y, tx, ty, ch) {
     for (let i = 1; i < 16; i += 4) px(c, '#4d6d5a', X + i, fy, 2, fh);
     for (let i = 3; i < 16; i += 8) px(c, '#c9a24a', X + i, fy + 3, 1, 1);
     px(c, '#6b4026', X, fy + fh - 3, 16, 3); px(c, '#8a5a34', X, fy + fh - 3, 16, 1);
+  } else if (style === 'office') {
+    px(c, '#d9dce2', X, fy, 16, fh); px(c, '#eef0f3', X, fy, 16, 1);
+    if (tx % 3 === 0) px(c, '#c9ccd3', X, fy, 1, fh - 2);
+    px(c, '#7d8593', X, fy + fh - 2, 16, 2); px(c, '#9aa1ad', X, fy + fh - 2, 16, 1);
+  } else if (style === 'facade') {
+    px(c, '#7c818b', X, fy, 16, fh);
+    for (let j = 2; j < fh; j += 4) px(c, '#6d727b', X, fy + j, 16, 1);
+    px(c, '#8d929c', X, fy, 16, 1); px(c, '#5d626a', X, fy + fh - 1, 16, 1);
   } else {
     px(c, '#a8352c', X, fy, 16, fh);
     for (let k = 0; k < 4; k++) { px(c, '#86261f', X + k * 4 + 3, fy, 1, fh); px(c, '#b8443a', X + k * 4, fy + 1, 1, fh - 2); }
@@ -117,11 +146,12 @@ function wallTile(c, X, Y, tx, ty, ch) {
     else px(c, '#5e1a15', X, fy + fh - 1, 16, 1);
   }
   if (ch === 'W') {
-    const outside = style === 'out';
+    const outside = style === 'out' || style === 'facade';
     px(c, '#e8dcc4', X + 3, fy + 1, 10, 8);
     const glass = outside ? '#ffd98a' : (G.L.night ? '#1d2550' : '#9fd0f0');
     px(c, glass, X + 4, fy + 2, 8, 6);
     if (!outside && G.L.night) { px(c, '#fff8c8', X + 5 + Math.floor(hash(tx, ty) * 5), fy + 3, 1, 1); px(c, '#dfe6ff', X + 9, fy + 5, 1, 1); }
+    if (!outside && off) for (let k = 0; k < 4; k++) px(c, ['#ffd98a', '#9fd0f0', '#ffffff'][k % 3], X + 4 + Math.floor(hash(tx, ty, k + 5) * 8), fy + 4 + Math.floor(hash(tx, ty, k + 9) * 4), 1, 1);   // Stadtlichter
     if (outside) { px(c, '#fff1c0', X + 4, fy + 2, 3, 2); }
     else px(c, 'rgba(255,255,255,0.35)', X + 4, fy + 2, 2, 1);
     px(c, '#c9b99a', X + 7, fy + 2, 2, 6); px(c, '#c9b99a', X + 4, fy + 4, 8, 1);
@@ -166,6 +196,9 @@ function renderBG(bctx) {
       }
       continue;
     }
+    if (ch === 'G') { floorTile(c, 'o', X, Y, tx, ty); glassWall(c, X, Y, tx, ty); continue; }
+    if (ch === 'r') { floorTile(c, 'l', X, Y, tx, ty); railing(c, X, Y, tx, ty); continue; }
+    if (ch === '=' && OFFICE()) { elevator(c, X, Y, tx, ty); continue; }
     floorTile(c, ch === '=' || ch === 'f' || ch === 'T' ? (ch === '=' ? 'p' : ',') : ch, X, Y, tx, ty);
     if (ch === 'f') {
       const f = (dx, dy) => (G.map[ty + dy] && G.map[ty + dy][tx + dx]) === 'f';
@@ -189,6 +222,39 @@ function renderBG(bctx) {
   }
   // Bäume zuletzt (Kronen ragen nach oben)
   for (let ty = 0; ty < G.rows; ty++) for (let tx = 0; tx < G.cols; tx++) if (G.map[ty][tx] === 'T') tree(c, tx * T, ty * T, tx, ty);
+}
+function glassWall(c, X, Y, tx, ty) {
+  const v = (dy) => (G.map[ty + dy] || '')[tx];
+  const vert = v(-1) === 'G' || v(1) === 'G' || isWallCh(v(-1)) || v(1) === 'D';
+  if (vert) {
+    px(c, 'rgba(0,0,0,0.2)', X + 9, Y, 2, 16);
+    px(c, 'rgba(170,215,240,0.35)', X + 6, Y - 10, 4, 26); px(c, 'rgba(255,255,255,0.55)', X + 6, Y - 10 + (ty % 3) * 5, 1, 6);
+    px(c, '#8a93a0', X + 6, Y + 14, 4, 2);
+    if (v(-1) !== 'G') px(c, '#8a93a0', X + 6, Y - 10, 4, 1);
+  } else {
+    px(c, 'rgba(170,215,240,0.35)', X, Y - 10, 16, 18); px(c, '#8a93a0', X, Y + 7, 16, 2);
+  }
+}
+function railing(c, X, Y, tx, ty) {
+  const bottom = ty === G.rows - 1;
+  if (bottom) {
+    px(c, 'rgba(160,200,230,0.3)', X, Y + 2, 16, 10);
+    px(c, '#b8bec8', X, Y + 1, 16, 2); px(c, '#e2e6ec', X, Y + 1, 16, 1);
+    px(c, '#8a93a0', X + 1, Y + 3, 2, 10); px(c, '#6a717c', X, Y + 12, 16, 2);
+    // Stadt unter der Terrasse
+    for (let k = 0; k < 3; k++) if (hash(tx, ty, k) < 0.5) px(c, ['#ffd98a', '#9fd0f0', '#ff8aa8'][k], X + 3 + Math.floor(hash(tx, k) * 10), Y + 5 + k * 2, 1, 1);
+  } else {
+    px(c, 'rgba(160,200,230,0.3)', X + 5, Y, 6, 16); px(c, '#b8bec8', X + 5, Y, 2, 16); px(c, '#e2e6ec', X + 5, Y, 1, 16);
+  }
+}
+function elevator(c, X, Y, tx, ty) {
+  const left = G.map[ty][tx - 1] !== '=';
+  px(c, '#3a3f4b', X, Y, 16, 16);
+  px(c, '#a9b1bc', X + (left ? 2 : 0), Y + 3, left ? 14 : 14, 13); px(c, '#c9d0d9', X + (left ? 2 : 0), Y + 3, 14, 1);
+  px(c, '#7d8593', left ? X + 15 : X, Y + 3, 1, 13);
+  px(c, '#d9dce2', left ? X : X + 14, Y, 2, 16);
+  if (left) { px(c, '#1d1518', X + 12, Y, 8, 3); px(c, '#5dff6a', X + 13, Y + 1, 6, 1); }   // Notausgang-Schild
+  px(c, '#55606e', X, Y + 15, 16, 1);
 }
 function tree(c, X, Y, tx, ty) {
   oval(c, 'rgba(0,0,0,0.25)', X + 8, Y + 14, 9, 3);
