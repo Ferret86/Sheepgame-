@@ -209,8 +209,15 @@ function renderBG(bctx) {
       px(c, '#5e4429', X + 3, Y + 2, 3, 13); px(c, '#8b6a43', X + 3, Y + 2, 3, 1); px(c, '#6f5232', X + 3, Y + 3, 1, 12);
     }
     if (ch === '=') {
-      const left = G.map[ty][tx - 1] !== '=';
-      px(c, '#5e4429', left ? X : X + 13, Y - 2, 3, 17); px(c, '#8b6a43', left ? X : X + 13, Y - 2, 3, 1);
+      const vert = (G.map[ty - 1] || '')[tx] === '=' || (G.map[ty + 1] || '')[tx] === '=';
+      if (vert) {   // Tor in einem seitlichen Zaun: Pfosten oben bzw. unten
+        const top = (G.map[ty - 1] || '')[tx] !== '=';
+        px(c, '#5e4429', X + 6, top ? Y - 4 : Y + 12, 4, top ? 6 : 6); px(c, '#8b6a43', X + 6, top ? Y - 4 : Y + 12, 4, 1);
+      } else {
+        const left = G.map[ty][tx - 1] !== '=';
+        px(c, '#5e4429', left ? X : X + 13, Y - 2, 3, 17); px(c, '#8b6a43', left ? X : X + 13, Y - 2, 3, 1);
+      }
+      if (!vert || (G.map[ty - 1] || '')[tx] !== '=') { px(c, '#1d1518', X + 4, Y - 9, 9, 6); px(c, '#3f9a3a', X + 5, Y - 8, 7, 4); px(c, '#ffffff', X + 6, Y - 7, 1, 2); px(c, '#ffffff', X + 7, Y - 6, 3, 1); }   // Ausgang-Schild
     }
   }
   // Schatten unter Wänden (Umgebungsverdeckung)
@@ -248,6 +255,7 @@ function railing(c, X, Y, tx, ty) {
   }
 }
 function elevator(c, X, Y, tx, ty) {
+  if (ty > 0) return fireExit(c, X, Y, tx, ty);
   const left = G.map[ty][tx - 1] !== '=';
   px(c, '#3a3f4b', X, Y, 16, 16);
   px(c, '#a9b1bc', X + (left ? 2 : 0), Y + 3, left ? 14 : 14, 13); px(c, '#c9d0d9', X + (left ? 2 : 0), Y + 3, 14, 1);
@@ -255,6 +263,15 @@ function elevator(c, X, Y, tx, ty) {
   px(c, '#d9dce2', left ? X : X + 14, Y, 2, 16);
   if (left) { px(c, '#1d1518', X + 12, Y, 8, 3); px(c, '#5dff6a', X + 13, Y + 1, 6, 1); }   // Notausgang-Schild
   px(c, '#55606e', X, Y + 15, 16, 1);
+}
+// Notausgang in einer Seitenwand (Treppenhaus / Feuertreppe)
+function fireExit(c, X, Y, tx, ty) {
+  const inner = G.map[ty][tx - 1] || 'o';
+  floorTile(c, inner === 'l' ? 'l' : inner === 'b' ? 'b' : 'o', X, Y, tx, ty);
+  px(c, '#3a3f4b', X + 10, Y - 8, 6, 24); px(c, '#5dbb6a', X + 11, Y - 6, 4, 20); px(c, '#7fd88c', X + 11, Y - 6, 1, 20);
+  px(c, '#d9dce2', X + 12, Y + 4, 2, 1);
+  px(c, '#1d1518', X + 1, Y - 12, 12, 7); px(c, '#3f9a3a', X + 2, Y - 11, 10, 5);
+  px(c, '#ffffff', X + 4, Y - 10, 2, 2); px(c, '#ffffff', X + 5, Y - 8, 3, 1); px(c, '#ffffff', X + 8, Y - 10, 2, 3);   // laufendes Männchen
 }
 function tree(c, X, Y, tx, ty) {
   oval(c, 'rgba(0,0,0,0.25)', X + 8, Y + 14, 9, 3);

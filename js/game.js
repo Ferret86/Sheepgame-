@@ -607,7 +607,10 @@ function updSheep(s, dt) {
       break;
     case 'look': if ((s.timer -= dt) <= 0) { s.state = 'pick'; s.timer = 0.3; } break;
     case 'sus': faceTo(s, G.p); if ((s.timer -= dt) <= 0) { s.state = 'pick'; s.timer = 0.3; } break;
-    case 'panic': if (follow(s, 70, dt)) escape(s); break;
+    case 'panic':
+      if ((s.fleeT -= dt) <= 0) { s.fleeT = 0.35; fleeCheck(s); }
+      if (follow(s, 70, dt)) escape(s);
+      break;
   }
   if (s.alive && s.state !== 'panic' && s.state !== 'sleep' && s.state !== 'stall' && !s.hidden) vision(s);
 }
@@ -696,9 +699,48 @@ function panic(s, msg, accident = false) {
   if (s.state === 'panic' || !s.alive) return;
   s.panicAcc = accident;
   s.client = null; release(s); standUp(s); s.state = 'panic'; s.bubble = { c: '!', t: 99 }; s.item = null;
-  s.path = findPath(tileOf(s), G.L.gate) || [];
+  const ex = chooseExit(s, null); s.path = ex ? ex.path : []; s.exit = ex && ex.g; s.fleeT = 0.4; s.hooks = 0;
   Sound.sfx('scream'); log(msg);
   startle(s, 50, s);
+}
+// ---------- Flucht ----------
+// Jedes Level hat mehrere Ausgänge. Fliehende Schafe verteilen sich darauf (kurze Wege bevorzugt, aber nicht
+// immer der kürzeste) und meiden Wege, auf denen der Wolf lauert. Sehen sie ihn unterwegs, schlagen sie einen Haken.
+const exits = () => G.L.gates || [G.L.gate];
+function wolfNear(x, y, r) { const p = G.p; return !p.hideIn && Math.hypot(p.x - x, p.y - y) < r; }
+function danger(s, path, g) {
+  const p = G.p; if (p.hideIn) return 0;
+  if (!sees(s, p.x, p.y, 140, Math.PI)) return 0;   // nur wer den Wolf gerade sieht, meidet ihn
+  let d = 0;
+  for (let i = 0; i < Math.min(path.length, 40); i++) { const [x, y] = path[i]; if (Math.hypot(x * T + 8 - p.x, y * T + 12 - p.y) < 2.5 * T) { d = 60; break; } }
+  if (wolfNear(g[0] * T + 8, g[1] * T + 8, 6 * T)) d += 60;
+  return d;
+}
+function chooseExit(s, avoid) {
+  const opts = [];
+  for (const g of exits()) {
+    if (avoid && g[0] === avoid[0] && g[1] === avoid[1] && exits().length > 1) continue;
+    const path = findPath(tileOf(s), g); if (!path) continue;
+    opts.push({ g, path, cost: path.length + danger(s, path, g) });
+  }
+  if (!opts.length) return null;
+  const min = Math.min(...opts.map(o => o.cost));
+  let sum = 0; for (const o of opts) sum += (o.w = Math.exp(-(o.cost - min) / 9));
+  let r = Math.random() * sum;
+  for (const o of opts) if ((r -= o.w) <= 0) return o;
+  return opts[0];
+}
+function fleeCheck(s) {
+  const p = G.p;
+  if (p.hideIn || !s.path.length || s.hooks > 4) return;
+  if (!sees(s, p.x, p.y, 96, Math.PI) && !(dist(s, p) < 40)) return;   // Panik: Rundumblick
+  let blocked = wolfNear(s.exit[0] * T + 8, s.exit[1] * T + 8, 6 * T);
+  for (let i = 0; i < Math.min(s.path.length, 14) && !blocked; i++) { const [x, y] = s.path[i]; if (Math.hypot(x * T + 8 - p.x, y * T + 12 - p.y) < 2.2 * T) blocked = true; }
+  if (!blocked) return;
+  const ex = chooseExit(s, s.exit);
+  if (!ex || (ex.g[0] === s.exit[0] && ex.g[1] === s.exit[1])) return;
+  s.path = ex.path; s.exit = ex.g; s.hooks++; s.bubble = { c: '!', t: 99 };
+  if (s.hooks === 1) log(`${s.name} sieht dich am Fluchtweg und schlägt einen Haken!`);
 }
 function escape(s) {
   s.alive = false; s.escaped = true;
@@ -931,7 +973,8 @@ function callDog(reason, at) {
   G.dogQ.push({ t: reason === 'body' ? 5 : 2.5, reason, at });
 }
 function spawnDog(job) {
-  const [gx, gy] = G.L.gate, n = G.dogs.length;
+  const n = G.dogs.length, ref = job.at || G.p;
+  const [gx, gy] = exits().slice().sort((a, b) => Math.hypot(a[0] * T - ref.x, a[1] * T - ref.y) - Math.hypot(b[0] * T - ref.x, b[1] * T - ref.y))[0];
   const d = { id: n, x: gx * T + 8 + n * 6, y: gy * T + 12, dir: -Math.PI / 2, face: 1, state: 'search', path: [], timer: 0, searchT: 45,
     lost: 0, repath: 0, anim: 0, moving: false, bubble: null, center: null, scentT: 0, checked: new Set(), tb: null, sniffObj: null,
     hunt: isMurder(job.reason, job.at) };
@@ -941,6 +984,10 @@ function spawnDog(job) {
   Sound.sfx('bark');
   if (!d.hunt) { d.state = 'tidy'; d.path = []; }
   log(!d.hunt ? 'Ein Hund kommt und schaut sich den Unfall an.' : job.reason === 'body' ? 'Ein Spürhund ist eingetroffen und nimmt die Witterung auf!' : 'Der Hütehund ist da und schnüffelt herum!');
+}
+function nearestExitPath(e) {
+  let best = []; for (const g of exits()) { const p = findPath(tileOf(e), g); if (p && (!best.length || p.length < best.length)) best = p; }
+  return best;
 }
 function startSearch(d, at, noise) {
   d.state = 'search'; d.path = []; d.sniffObj = null; d.checked = new Set();
@@ -1028,7 +1075,7 @@ function updDog(d, dt) {
       break;
     case 'search': {
       d.searchT -= dt;
-      if (d.searchT <= 0) { d.state = 'leave'; d.path = findPath(tileOf(d), G.L.gate) || []; log('Der Spürhund gibt die Suche auf.'); break; }
+      if (d.searchT <= 0) { d.state = 'leave'; d.path = nearestExitPath(d); log('Der Spürhund gibt die Suche auf.'); break; }
       if ((d.scentT -= dt) <= 0) {             // Witterung auffrischen: ohne Versteck führt die Spur zu dir
         d.scentT = 8;
         if (!p.hideIn) { d.center = { x: p.x + rnd(-4, 4) * T, y: p.y + rnd(-4, 4) * T }; d.checked = new Set(); }
@@ -1064,7 +1111,7 @@ function updDog(d, dt) {
       if (d.hunt) { startSearch(d, d, 4); break; }
       const b = G.bodies.filter(b => b.reported && !b.carried).sort((a, b2) => dist(a, d) - dist(b2, d))[0];
       if (b) { d.state = 'inv'; d.tb = b; d.path = []; break; }
-      d.state = 'leave'; d.path = findPath(tileOf(d), G.L.gate) || []; log('Der Hund trottet wieder davon.');
+      d.state = 'leave'; d.path = nearestExitPath(d); log('Der Hund trottet wieder davon.');
       break;
     }
     case 'leave': if (follow(d, 46, dt)) { d.gone = true; log('Der Spürhund ist wieder abgezogen.'); } break;

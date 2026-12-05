@@ -37,6 +37,19 @@ def check(name, g, objs, extra):
     for k in ('start', 'gate'):
         x, y = extra[k]
         if g[y][x] not in WALKABLE: errs.append(f"{k} on '{g[y][x]}'")
+    for x, y in extra['gates']:
+        if g[y][x] != '=': errs.append(f"gate {x},{y} is '{g[y][x]}', not '='")
+    # Erreichbarkeit: jede begehbare Kachel muss vom Start aus erreichbar sein (Möbel blockieren)
+    solid = {(o['x'] + dx, o['y'] + dy) for o in objs if o['type'] not in WALL_MOUNT | {'disco', 'rug', 'jetty', 'swing', 'blanket'}
+             for dy in range(o.get('h', 1)) for dx in range(o.get('w', 1))}
+    walk = lambda x, y: 0 <= y < len(g) and 0 <= x < len(g[0]) and g[y][x] in WALKABLE and (x, y) not in solid
+    seen, todo = {tuple(extra['start'])}, [tuple(extra['start'])]
+    while todo:
+        x, y = todo.pop()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if walk(nx, ny) and (nx, ny) not in seen: seen.add((nx, ny)); todo.append((nx, ny))
+    lost = [(x, y) for y in range(len(g)) for x in range(len(g[0])) if walk(x, y) and (x, y) not in seen]
+    if lost: errs.append(f"{len(lost)} unerreichbare Kacheln, z. B. {lost[:6]}")
     if errs: raise SystemExit(name + ':\n  ' + '\n  '.join(errs))
 
 # ---------------- Level 1: Scheunenparty ----------------
@@ -57,7 +70,7 @@ put(g, [(3, 0), (8, 0), (13, 0), (18, 0), (25, 0), (29, 0), (3, 21), (6, 21), (1
 ellipse(g, 5, 29, 3.6, 2.3, '~')
 rect(g, 10, 22, 2, 3, 'p'); rect(g, 10, 24, 32, 1, 'p'); rect(g, 40, 24, 2, 9, 'p')
 rect(g, 32, 3, 6, 1, 'p'); rect(g, 37, 3, 1, 21, 'p'); rect(g, 19, 22, 1, 2, 'p'); rect(g, 32, 18, 5, 1, 'p')
-put(g, [(40, 33), (41, 33)], '=')
+put(g, [(40, 33), (41, 33), (0, 25), (0, 26), (47, 11), (47, 12), (42, 0), (43, 0)], '=')
 put(g, [(34, 1), (46, 5), (44, 20), (34, 26), (2, 24), (13, 31), (21, 28), (29, 32), (46, 27), (24, 26), (17, 23)], 'T')
 
 L1_objs = [
@@ -108,7 +121,7 @@ L1 = dict(
           'Draußen ist es dunkel: Abseits der Laternen sehen Schafe nur ein paar Schritte weit.',
           'Wird eine Leiche gefunden, kommt ein Spürhund. Versteck dich in Schränken, Kisten, Heu oder Büschen, aber nie vor seinen Augen.',
           'Angesägte Schaukelseile und Stege sehen aus wie Unfälle.'],
-    music=True, bpm=124, sheep=22, maxEscape=3, start=[20, 11], gate=[40, 33],
+    music=True, bpm=124, sheep=22, maxEscape=3, start=[20, 11], gate=[40, 33], gates=[[40, 33], [0, 25], [47, 11], [42, 0]],
     garlands=[[38, 4, 43, 4], [38, 9, 43, 9], [2, 1, 19, 1]],
     chat=[[2, 2], [4, 11], [8, 10], [13, 10], [19, 9], [16, 11], [25, 7], [29, 4],
           [23, 12], [24, 11], [27, 10], [28, 10], [27, 18], [28, 19], [29, 18], [26, 17],
@@ -123,7 +136,7 @@ L1['map'] = [''.join(r) for r in g]; L1['objects'] = L1_objs
 g = grid(46, 30, ',')
 border(g, 0, 0, 46, 30, 'T')
 ellipse(g, 23, 9, 7.5, 4.3, '~')
-rect(g, 22, 15, 2, 15, 'p'); put(g, [(22, 29), (23, 29)], '=')
+rect(g, 22, 15, 2, 15, 'p'); put(g, [(22, 29), (23, 29), (0, 14), (0, 15), (45, 14), (45, 15), (22, 0), (23, 0)], '=')
 rect(g, 5, 15, 36, 1, 'p'); rect(g, 5, 7, 1, 8, 'p'); rect(g, 40, 8, 1, 7, 'p')
 rect(g, 5, 3, 6, 3, 'd')
 rect(g, 1, 18, 8, 6, '#'); rect(g, 2, 19, 6, 4, 'b'); put(g, [(5, 23)], 'D'); put(g, [(3, 18), (6, 18)], 'W')
@@ -155,7 +168,7 @@ L2 = dict(
           'Unter den Bienenstöcken wird gern geplaudert. Die Bienen mögen das nicht.',
           'Am Steg wird geangelt, unter der Eiche geschaukelt. Beides lässt sich ansägen.',
           'Spürhunde riechen dich auf ein paar Schritte. Kisten, Büsche und der Toilettenwagen sind deine Verstecke.'],
-    music=True, bpm=112, sheep=22, maxEscape=4, start=[22, 26], gate=[22, 29],
+    music=True, bpm=112, sheep=22, maxEscape=4, start=[22, 26], gate=[22, 29], gates=[[22, 29], [0, 15], [45, 15], [22, 0]],
     garlands=[[4, 1, 12, 1]],
     chat=[[12, 11], [13, 11], [14, 11], [33, 12], [34, 12], [35, 12], [15, 7], [31, 8], [19, 13],
           [27, 13], [10, 18], [10, 19], [37, 25], [38, 26], [40, 20], [5, 27], [6, 27], [37, 9], [38, 9],
@@ -181,8 +194,8 @@ rect(g, 13, 16, 8, 5, 'd')        # Tanzfläche
 rect(g, 1, 28, 48, 5, 'l')        # Dachterrasse
 rect(g, 0, 33, 50, 1, 'r'); rect(g, 0, 28, 1, 5, 'r'); rect(g, 49, 28, 1, 5, 'r')
 rect(g, 34, 1, 1, 7, 'G')
-put(g, [(4, 0), (5, 0)], '=')
-put(g, [(9, 4), (9, 13), (9, 18), (9, 24), (15, 12), (16, 12), (27, 12), (28, 12), (34, 4), (34, 12), (34, 21),
+put(g, [(4, 0), (5, 0), (26, 0), (49, 22), (49, 30)], '=')
+put(g, [(9, 4), (9, 13), (9, 18), (9, 24), (15, 12), (16, 12), (27, 12), (28, 12), (34, 4), (34, 13), (34, 21),
         (20, 27), (21, 27), (41, 27)], 'D')
 put(g, [(12, 0), (16, 0), (20, 0), (24, 0), (28, 0), (32, 0), (38, 0), (45, 0),
         (13, 27), (17, 27), (25, 27), (30, 27), (37, 27), (45, 27)], 'W')
@@ -218,7 +231,7 @@ L3_objs = [
     dict(type='dj', x=15, y=14, w=2), dict(type='speaker', x=12, y=14), dict(type='speaker', x=20, y=14), dict(type='disco', x=16, y=18),
     dict(type='bar', x=25, y=15, w=5), dict(type='xtree', x=32, y=18), dict(type='pingpong', x=28, y=22, w=2),
     dict(type='buffet', x=11, y=24, w=3), dict(type='punch', x=15, y=24), dict(type='table', x=23, y=19), dict(type='table', x=19, y=24),
-    dict(type='sofa', x=31, y=25, w=2, face='up'), dict(type='plant', x=33, y=13), dict(type='plant', x=10, y=26), dict(type='bin', x=33, y=26),
+    dict(type='sofa', x=31, y=25, w=2, face='up'), dict(type='plant', x=33, y=16), dict(type='plant', x=10, y=26), dict(type='bin', x=33, y=26),
     # Dachterrasse
     dict(type='heater', x=5, y=29), dict(type='heater', x=34, y=29), dict(type='bench', x=8, y=31, w=3, face='up'),
     dict(type='bench', x=28, y=31, w=3, face='up'), dict(type='plant', x=1, y=28), dict(type='plant', x=48, y=28), dict(type='plant', x=16, y=28),
@@ -227,12 +240,12 @@ L3_objs = [
 ]
 L3 = dict(
     name='Büro-Weihnachtsfeier', sub='Freitagabend im 7. Stock der Wollmann AG', night=True, theme='office',
-    desc='Die Wollmann AG feiert Weihnachten: Die Schreibtische sind verlassen, in der Kantine legt DJ Wollmaus auf, und auf der Dachterrasse wärmt man sich am Heizpilz. Der einzige Weg nach draußen ist der Aufzug.',
+    desc='Die Wollmann AG feiert Weihnachten: Die Schreibtische sind verlassen, in der Kantine legt DJ Wollmaus auf, und auf der Dachterrasse wärmt man sich am Heizpilz. Raus geht es über den Aufzug, das Treppenhaus oder die Notausgänge.',
     tips=['Der Serverraum ist ein Stromkasten: Ein Kurzschluss trifft jeden in der Nähe und legt das Licht auf der ganzen Etage lahm.',
           'Wasserspender und Kaffeemaschine lassen sich vergiften, der Snackautomat lässt sich ankippen.',
           'Unter Schreibtischen, in Kartons und im Putzschrank kannst du dich verstecken.',
-          'Wer flieht, rennt zum Aufzug im Empfang.'],
-    music=True, bpm=118, sheep=24, maxEscape=3, start=[6, 4], gate=[4, 0],
+          'Fliehende Schafe nehmen den Aufzug, das Treppenhaus oder die Notausgänge in der Küche und auf der Terrasse.'],
+    music=True, bpm=118, sheep=24, maxEscape=3, start=[6, 4], gate=[4, 0], gates=[[4, 0], [26, 0], [49, 22], [49, 30]],
     garlands=[[10, 13, 33, 13], [10, 1, 33, 1], [1, 28, 48, 28]],
     chat=[[2, 5], [3, 6], [6, 2], [7, 3], [20, 5], [21, 6], [22, 9], [21, 10], [12, 10], [32, 5],
           [37, 3], [37, 4], [45, 3], [46, 4], [40, 13], [42, 14], [38, 23], [39, 23], [43, 24], [45, 24], [44, 25],

@@ -22,7 +22,8 @@ Auf Touch-Geräten erscheinen ein Stick und zwei Knöpfe.
 
 ## Regeln
 
-- Schafe haben Sichtkegel. Wer eine Leiche, einen Biss oder dich mit einer Leiche sieht, rennt zum Tor.
+- Schafe haben Sichtkegel. Wer eine Leiche, einen Biss oder dich mit einer Leiche sieht, rennt zu einem Ausgang.
+- Jedes Fest hat mehrere Ausgänge (Tore, Treppenhaus, Notausgänge). Fliehende Schafe verteilen sich darauf, und wer den Wolf auf seinem Fluchtweg oder am Ausgang sieht, schlägt einen Haken und nimmt einen anderen. Am Tor zu lauern lohnt sich also nicht.
 - Wird eine Leiche gefunden (oder flieht ein Schaf), kommt ein Spürhund (höchstens zwei gleichzeitig). Er schnüffelt an der Leiche, nimmt die Witterung auf und sucht dich: Er läuft die Spur ab und beschnüffelt Verstecke in der Nähe. Auf etwa zweieinhalb Kacheln riecht er dich, wenn du nicht versteckt bist.
 - Verstecke für den Wolf: Schränke, Kisten, Klokabinen, Heuballen und Büsche (`E`). Versteckt bist du unsichtbar. Beschnüffelt der Hund dein Versteck, findet er dich vielleicht. Wer sich vor seinen Augen versteckt, wird sofort herausgezogen.
 - Versteckte Leichen kann der Spürhund ebenfalls aufstöbern.
